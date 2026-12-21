@@ -102,6 +102,31 @@ source .venv/bin/activate
 pytest -v
 ```
 
+## Frontend Setup (React + Vite)
+
+1. **Install dependencies**:
+   ```bash
+   npm ci
+   ```
+2. **Configure environment variables**:
+   ```bash
+   cp .env.example .env
+   ```
+   - `VITE_API_BASE_URL`: Backend API base URL (default: `http://localhost:8000/api/v1`).
+3. **Start the development server**:
+   ```bash
+   npm run dev
+   ```
+   The React app runs at `http://localhost:5173`.
+4. **Build for production**:
+   ```bash
+   npm run build
+   ```
+
+## Integration Branch (`integration/phase-1`)
+
+This branch combines the `backend` (FastAPI) and `frontend` (React) implementations for Phase 1 end-to-end integration without modifying the original `backend` or `frontend` branches.
+
 ## Frontend Integration (React)
 
 - **API Base URL**: `http://localhost:8000/api/v1`

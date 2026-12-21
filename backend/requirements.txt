@@ -8,3 +8,65 @@ python-dotenv==1.2.4
 pytest==9.2.0
 httpx==0.29.0
 python-multipart==0.0.37
+# Chronyx — Phase 1 Backend Finalization and GitHub Handoff
+
+You are finalizing the backend implementation for Chronyx (product AstraQ).
+
+Repository: https://github.com/m-pranav-67/Chronyx
+Required branch: backend
+
+## Objective
+
+Prepare the completed FastAPI backend for integration with Teammate B's React frontend and synchronize the implementation with GitHub.
+
+## Tasks
+
+### 1. Inspect Git state
+- Confirm the current branch is `backend`.
+- Inspect all modified and untracked files.
+- Identify unrelated files and avoid including them.
+- Check for credentials, secrets, local environment files, and generated artifacts.
+- Do not overwrite or discard existing work.
+
+### 2. Final backend verification
+- Run the complete pytest suite.
+- Verify the backend Docker image builds.
+- Verify the running API health endpoint.
+- Verify the graph and discovery endpoints.
+- Confirm CORS permits the documented React development origin.
+- Verify YAML configuration parsing using an actual test configuration.
+
+### 3. Integration contract
+Review `docs/api-contract.md` and confirm that it documents:
+- Endpoint methods and paths.
+- Request formats.
+- Response structures.
+- Error responses.
+- CORS configuration.
+- React environment variable configuration.
+- Dependency graph edge direction.
+
+Do not invent API fields or capabilities.
+
+### 4. GitHub synchronization
+If the working tree is correct and tests pass:
+- Stage only relevant Chronyx backend and documentation files.
+- Create a descriptive commit.
+- Push the `backend` branch to the canonical GitHub repository.
+- Do not push to `main`.
+- Do not merge branches.
+- Do not overwrite Teammate B's work.
+
+If GitHub authentication or permissions prevent pushing, report the exact issue and provide the commands needed to resolve it.
+
+### 5. Final report
+Provide:
+- Current branch.
+- Commit hash.
+- Push status.
+- Test results.
+- Docker verification results.
+- Files included in the commit.
+- Any remaining integration blockers.
+
+Do not claim a push or successful integration unless verified.

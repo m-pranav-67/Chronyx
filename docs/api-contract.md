@@ -1,0 +1,81 @@
+# Chronyx (AstraQ) — Frontend API Contract (v1)
+
+Base URL: `http://localhost:8000/api/v1`
+
+## 1. Health Check
+
+`GET /api/v1/health`
+
+Returns live application metadata and current inventory count:
+
+```json
+{
+  "status": "ok",
+  "app": "Chronyx",
+  "product": "AstraQ",
+  "version": "0.1.0",
+  "environment": "development",
+  "timestamp": "2026-12-21T09:00:00+00:00",
+  "inventory": {
+    "service_count": 0
+  }
+}
+```
+
+## 2. Service Discovery
+
+### List Discovered Services
+
+`GET /api/v1/discovery/services`
+
+Returns an array of normalized `Service` objects (`[]` when no configuration has been parsed).
+
+### Parse Service Configuration
+
+`POST /api/v1/discovery/parse`
+
+Accepts either:
+- `multipart/form-data` with a `file` field containing a UTF-8 `.yaml`/`.yml` file, or
+- `application/json` with `{ "yaml_content": "<yaml string>" }`.
+
+Returns:
+- `200 OK` with `{ "discovered_count": <int>, "services": [...] }`
+- `400 Bad Request` if neither file nor JSON payload is provided
+- `422 Unprocessable Entity` if the YAML syntax or service schema is invalid
+
+## 3. Dependency Graph
+
+### Get Full Dependency Graph
+
+`GET /api/v1/graph`
+
+Returns the frontend-compatible graph structure:
+
+```json
+{
+  "nodes": [
+    {
+      "id": "service-id",
+      "name": "Service Name",
+      "status": "unknown"
+    }
+  ],
+  "edges": [
+    {
+      "source": "source-service",
+      "target": "target-service",
+      "type": "depends_on"
+    }
+  ],
+  "cycles": [],
+  "missing_dependencies": {}
+}
+```
+
+### Get Service Dependency Details
+
+`GET /api/v1/graph/{service_id}`
+
+Returns:
+- `200 OK` with `service_id`, `name`, `status`, `direct_dependencies`, `dependent_services`, `reachable_dependencies`, and `is_isolated`.
+- `404 Not Found` if no inventory is loaded or `service_id` does not exist.

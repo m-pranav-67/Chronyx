@@ -1,0 +1,20 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chronyx-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./backend/.env.example
+    restart: unless-stopped
+
+  # Frontend service (React) can be added here by the frontend teammate:
+  # frontend:
+  #   build:
+  #     context: ./frontend
+  #   ports:
+  #     - "3000:3000"
+  #   depends_on:
+  #     - backend

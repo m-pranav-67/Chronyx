@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 from pydantic import ValidationError
 
 from app.discovery.parser import ConfigurationParseError
-from app.schemas.service import Service, ServiceDependencyRef
+from app.schemas.service import InventoryResult, Service, ServiceDependencyRef
 
 
 def _normalize_dependencies(raw_deps: Any, service_id: str) -> List[ServiceDependencyRef]:
@@ -98,3 +98,23 @@ def normalize_services(raw_services: List[Dict[str, Any]]) -> List[Service]:
         services.append(service)
 
     return services
+
+
+def normalize_inventory(raw_services: List[Dict[str, Any]]) -> InventoryResult:
+    """Normalize raw services and detect references to nonexistent services."""
+    services = normalize_services(raw_services)
+    known_ids = {service.id for service in services}
+    unknown_dependencies: Dict[str, List[str]] = {}
+
+    for service in services:
+        for dep in service.dependencies:
+            if dep.target not in known_ids:
+                unknown_dependencies.setdefault(service.id, [])
+                if dep.target not in unknown_dependencies[service.id]:
+                    unknown_dependencies[service.id].append(dep.target)
+
+    return InventoryResult(
+        services=services,
+        total_count=len(services),
+        unknown_dependencies=unknown_dependencies,
+    )

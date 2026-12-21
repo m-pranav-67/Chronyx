@@ -1,6 +1,6 @@
 """Pydantic models for service discovery and inventory representation."""
 
-from typing import List, Literal
+from typing import Dict, List, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -54,3 +54,14 @@ class Service(BaseModel):
             if port < 1 or port > 65535:
                 raise ValueError(f"Port {port} is out of valid range (1-65535)")
         return ports
+
+
+class InventoryResult(BaseModel):
+    """Structured result of service inventory normalization."""
+
+    services: List[Service] = Field(default_factory=list)
+    total_count: int = Field(default=0, ge=0)
+    unknown_dependencies: Dict[str, List[str]] = Field(
+        default_factory=dict,
+        description="Mapping of service IDs to referenced dependency targets not present in the inventory",
+    )

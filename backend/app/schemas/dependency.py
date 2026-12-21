@@ -45,6 +45,8 @@ class ServiceGraphDetailsResponse(BaseModel):
     name: str
     status: str
     direct_dependencies: List[str] = Field(default_factory=list)
+    transitive_dependencies: List[str] = Field(default_factory=list)
     dependent_services: List[str] = Field(default_factory=list)
+    transitive_dependents: List[str] = Field(default_factory=list)
     reachable_dependencies: List[str] = Field(default_factory=list)
     is_isolated: bool = False

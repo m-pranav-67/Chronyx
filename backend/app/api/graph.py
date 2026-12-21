@@ -4,9 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.database import InventoryStore, get_inventory_store
 from app.graph.analyzer import (
-    get_dependent_services,
-    get_direct_dependencies,
     get_isolated_services,
+    get_upstream_downstream,
     traverse_dependencies,
 )
 from app.graph.builder import build_dependency_graph
@@ -49,13 +48,16 @@ def get_service_graph_details(
 
     node_attrs = result.graph.nodes[service_id]
     isolated = set(get_isolated_services(result.graph))
+    relationships = get_upstream_downstream(result.graph, service_id)
 
     return ServiceGraphDetailsResponse(
         service_id=service_id,
         name=node_attrs.get("name", service_id),
         status=node_attrs.get("status", "unknown"),
-        direct_dependencies=get_direct_dependencies(result.graph, service_id),
-        dependent_services=get_dependent_services(result.graph, service_id),
+        direct_dependencies=relationships["direct_dependencies"],
+        transitive_dependencies=relationships["transitive_dependencies"],
+        dependent_services=relationships["direct_dependents"],
+        transitive_dependents=relationships["transitive_dependents"],
         reachable_dependencies=traverse_dependencies(result.graph, service_id),
         is_isolated=service_id in isolated,
     )

@@ -39,9 +39,9 @@ Accepts either:
 - `application/json` with `{ "yaml_content": "<yaml string>" }`.
 
 Returns:
-- `200 OK` with `{ "discovered_count": <int>, "services": [...] }`
-- `400 Bad Request` if neither file nor JSON payload is provided
-- `422 Unprocessable Entity` if the YAML syntax or service schema is invalid
+- `200 OK` with `{ "discovered_count": <int>, "services": [...], "unknown_dependencies": { "<service_id>": ["<missing_target>"] } }`
+- `400 Bad Request` (`{"detail": "..."}`) if neither file nor JSON payload is provided
+- `422 Unprocessable Entity` (`{"detail": "..."}`) if the YAML syntax or service schema is invalid
 
 ## 3. Dependency Graph
 
@@ -86,5 +86,15 @@ Returns the frontend-compatible graph structure:
 `GET /api/v1/graph/{service_id}`
 
 Returns:
-- `200 OK` with `service_id`, `name`, `status`, `direct_dependencies`, `dependent_services`, `reachable_dependencies`, and `is_isolated`.
-- `404 Not Found` if no inventory is loaded or `service_id` does not exist.
+- `200 OK` with `service_id`, `name`, `status`, `direct_dependencies`, `transitive_dependencies`, `dependent_services`, `transitive_dependents`, `reachable_dependencies`, and `is_isolated`.
+- `404 Not Found` (`{"detail": "..."}`) if no inventory is loaded or `service_id` does not exist.
+
+## 4. Error Response Format
+
+All error responses (`400`, `404`, `422`, `500`) return a consistent JSON object:
+
+```json
+{
+  "detail": "Human-readable error message"
+}
+```

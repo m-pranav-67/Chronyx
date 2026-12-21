@@ -1,12 +1,12 @@
 """Service discovery API endpoints."""
 
-from typing import List
+from typing import Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from app.core.database import InventoryStore, get_inventory_store
-from app.discovery.inventory import normalize_services
+from app.discovery.inventory import normalize_inventory
 from app.discovery.parser import ConfigurationParseError, parse_yaml_config
 from app.schemas.service import Service
 
@@ -24,6 +24,7 @@ class ParseConfigResponse(BaseModel):
 
     discovered_count: int
     services: List[Service]
+    unknown_dependencies: Dict[str, List[str]] = Field(default_factory=dict)
 
 
 @router.get("/services", response_model=List[Service])
@@ -81,12 +82,16 @@ async def parse_service_configuration(
 
     try:
         raw_services = parse_yaml_config(raw_yaml)
-        services = normalize_services(raw_services)
+        inventory = normalize_inventory(raw_services)
     except ConfigurationParseError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         ) from exc
 
-    store.set_services(services)
-    return ParseConfigResponse(discovered_count=len(services), services=services)
+    store.set_services(inventory.services)
+    return ParseConfigResponse(
+        discovered_count=inventory.total_count,
+        services=inventory.services,
+        unknown_dependencies=inventory.unknown_dependencies,
+    )

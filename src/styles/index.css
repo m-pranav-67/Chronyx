@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --color-azure: #168BFF;
+  --color-azure-deep: #0866D9;
+  --color-bg-black: #080B12;
+  --color-navy: #101722;
+  --color-surface: #151F2D;
+  --color-secondary: #91A0B5;
+  --color-border-dark: #263449;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    background-color: #080B12;
+    color: #FFFFFF;
+    font-family: var(--font-sans);
+  }
+
+  * {
+    border-color: #263449;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #080B12;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #263449;
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #364966;
+  }
+}
+
+.chronyx-glass {
+  background: rgba(16, 23, 34, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.chronyx-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(38, 52, 73, 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(38, 52, 73, 0.25) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* React Flow Dark Theme Overrides */
+.react-flow__background {
+  background-color: #080B12;
+}
+
+.react-flow__controls {
+  background-color: #101722 !important;
+  border: 1px solid #263449 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4) !important;
+}
+
+.react-flow__controls-button {
+  background-color: #101722 !important;
+  border-bottom: 1px solid #263449 !important;
+  fill: #91A0B5 !important;
+}
+
+.react-flow__controls-button:hover {
+  background-color: #151F2D !important;
+  fill: #FFFFFF !important;
+}
+
+.react-flow__minimap {
+  background-color: #101722 !important;
+  border: 1px solid #263449 !important;
+  border-radius: 8px !important;
+}

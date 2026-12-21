@@ -10,49 +10,21 @@ from app.graph.analyzer import (
     traverse_dependencies,
 )
 from app.graph.builder import build_dependency_graph
-from app.schemas.dependency import (
-    DependencyEdge,
-    GraphNodeResponse,
-    GraphResponse,
-    ServiceGraphDetailsResponse,
-)
+from app.graph.exporter import export_dependency_graph
+from app.graph.models import DependencyGraphResponse
+from app.schemas.dependency import ServiceGraphDetailsResponse
 
 router = APIRouter(prefix="/graph", tags=["graph"])
 
 
-@router.get("", response_model=GraphResponse)
+@router.get("", response_model=DependencyGraphResponse)
 def get_dependency_graph(
     store: InventoryStore = Depends(get_inventory_store),
-) -> GraphResponse:
+) -> DependencyGraphResponse:
     """Build and return the structural dependency graph for the current inventory."""
     services = store.get_services()
-    if not services:
-        return GraphResponse(nodes=[], edges=[], cycles=[], missing_dependencies={})
-
     result = build_dependency_graph(services)
-    nodes = [
-        GraphNodeResponse(
-            id=node_id,
-            name=attrs.get("name", node_id),
-            status=attrs.get("status", "unknown"),
-        )
-        for node_id, attrs in result.graph.nodes(data=True)
-    ]
-    edges = [
-        DependencyEdge(
-            source=source,
-            target=target,
-            type=attrs.get("type", "depends_on"),
-        )
-        for source, target, attrs in result.graph.edges(data=True)
-    ]
-
-    return GraphResponse(
-        nodes=nodes,
-        edges=edges,
-        cycles=result.cycles,
-        missing_dependencies=result.missing_dependencies,
-    )
+    return export_dependency_graph(result)
 
 
 @router.get("/{service_id}", response_model=ServiceGraphDetailsResponse)

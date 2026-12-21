@@ -30,12 +30,13 @@ def test_discovery_and_graph_endpoints() -> None:
 
     empty_graph = client.get("/api/v1/graph")
     assert empty_graph.status_code == 200
-    assert empty_graph.json() == {
-        "nodes": [],
-        "edges": [],
-        "cycles": [],
-        "missing_dependencies": {},
-    }
+    empty_data = empty_graph.json()
+    assert empty_data["nodes"] == []
+    assert empty_data["edges"] == []
+    assert empty_data["total_nodes"] == 0
+    assert empty_data["total_edges"] == 0
+    assert empty_data["cycles"] == []
+    assert empty_data["missing_dependencies"] == {}
 
     yaml_payload = """
 services:

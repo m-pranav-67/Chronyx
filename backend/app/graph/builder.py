@@ -1,22 +1,40 @@
 """NetworkX directed graph builder for service dependencies."""
 
-from typing import Dict, List
+from typing import Dict, List, Union
 
 import networkx as nx
 
 from app.graph.models import GraphBuildResult
-from app.schemas.service import Service
+from app.schemas.service import InventoryResult, Service
 
 
-def build_dependency_graph(services: List[Service]) -> GraphBuildResult:
-    """Build a directed structural dependency graph from normalized services.
+class GraphBuildError(ValueError):
+    """Raised when a dependency graph cannot be constructed from input."""
 
-    - Adds a node for each service with its `name`, `type`, and `status`.
-    - Adds directed edges `(source -> target)` for valid dependencies.
+
+def build_dependency_graph(
+    inventory: Union[InventoryResult, List[Service]],
+) -> GraphBuildResult:
+    """Build a directed structural dependency graph from normalized inventory.
+
+    Convention: if service A depends on service B, the directed edge is A -> B.
+    - Preserves service id, name, type, and status as node attributes.
     - Prevents duplicate edges.
-    - Records missing dependency references without fabricating nodes.
+    - Records unresolved/missing dependency references without fabricating nodes.
     - Detects structural dependency cycles.
     """
+    if inventory is None:
+        raise GraphBuildError("Inventory must not be None.")
+
+    if isinstance(inventory, InventoryResult):
+        services = inventory.services
+    elif isinstance(inventory, list):
+        services = inventory
+    else:
+        raise GraphBuildError(
+            "Inventory must be an InventoryResult or a list of Service models."
+        )
+
     graph = nx.DiGraph()
     service_ids = {service.id for service in services}
     missing_dependencies: Dict[str, List[str]] = {}

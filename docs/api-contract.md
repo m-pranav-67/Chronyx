@@ -57,6 +57,7 @@ Returns the frontend-compatible graph structure:
     {
       "id": "service-id",
       "name": "Service Name",
+      "type": "service",
       "status": "unknown"
     }
   ],
@@ -67,8 +68,16 @@ Returns the frontend-compatible graph structure:
       "type": "depends_on"
     }
   ],
+  "total_nodes": 1,
+  "total_edges": 1,
   "cycles": [],
-  "missing_dependencies": {}
+  "missing_dependencies": {},
+  "metadata": {
+    "node_count": 1,
+    "edge_count": 1,
+    "isolated_count": 0,
+    "is_dag": true
+  }
 }
 ```
 

@@ -1,0 +1,49 @@
+"""Centralized application configuration using Pydantic Settings."""
+
+from functools import lru_cache
+from typing import List
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables or .env file."""
+
+    app_name: str = Field(default="Chronyx", description="Application name")
+    product_identity: str = Field(default="AstraQ", description="Product identity")
+    app_version: str = Field(default="0.1.0", description="Application version")
+    environment: str = Field(default="development", description="Runtime environment")
+    debug: bool = Field(default=False, description="Enable debug mode")
+    api_v1_prefix: str = Field(default="/api/v1", description="API v1 route prefix")
+
+    host: str = Field(default="0.0.0.0", description="Server bind host")
+    port: int = Field(default=8000, description="Server bind port")
+
+    cors_origins: str = Field(
+        default="http://localhost:3000,http://localhost:5173",
+        description="Comma-separated list of allowed CORS origins",
+    )
+
+    services_config_path: str | None = Field(
+        default=None,
+        description="Optional path to a YAML service discovery configuration file",
+    )
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        """Parse comma-separated CORS origins into a clean list."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()

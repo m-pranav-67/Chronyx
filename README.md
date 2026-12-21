@@ -74,6 +74,26 @@ Chronyx/
    - ReDoc: `http://localhost:8000/redoc`
    - OpenAPI JSON: `http://localhost:8000/openapi.json`
 
+## Running with Docker
+
+### Prerequisites
+- Docker Engine 24+ and Docker Compose v2+
+
+### Build and Start
+```bash
+docker compose build
+docker compose up -d
+```
+
+### View Logs and Stop
+```bash
+docker compose logs -f backend
+docker compose down
+```
+
+### Mounting Service Configurations
+Place YAML configuration files in `./config/` at the repository root (mounted read-only at `/app/config` inside the container) and set `SERVICES_CONFIG_PATH=/app/config/services.yaml` in your environment.
+
 ## Running Tests
 
 ```bash
@@ -81,6 +101,12 @@ cd backend
 source .venv/bin/activate
 pytest -v
 ```
+
+## Frontend Integration (React)
+
+- **API Base URL**: `http://localhost:8000/api/v1`
+- **CORS**: Configured via `CORS_ORIGINS` in `backend/.env` (defaults to `http://localhost:3000,http://localhost:5173`).
+- **API Contract**: See [docs/api-contract.md](docs/api-contract.md) for exact request/response schemas and error formats.
 
 ## Documentation
 

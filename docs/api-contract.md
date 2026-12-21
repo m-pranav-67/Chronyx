@@ -2,6 +2,12 @@
 
 Base URL: `http://localhost:8000/api/v1`
 
+## CORS & React Frontend Integration
+
+- Allowed origins are configured via `CORS_ORIGINS` in `backend/.env` (default: `http://localhost:3000,http://localhost:5173`).
+- Configure your React app's API base URL (e.g. `VITE_API_BASE_URL=http://localhost:8000/api/v1` or `REACT_APP_API_BASE_URL=http://localhost:8000/api/v1`).
+- All endpoints return JSON and use standard HTTP status codes (`200`, `400`, `404`, `422`, `500`).
+
 ## 1. Health Check
 
 `GET /api/v1/health`

@@ -65,8 +65,8 @@ export const AnalyticsPage: React.FC = () => {
             onClick={() => setActiveGraph(tab.id)}
             className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
               activeGraph === tab.id
-                ? 'border-[#168BFF] bg-[#168BFF]/15 text-[#168BFF]'
-                : 'border-[#263449] bg-[#101722] text-[#91A0B5] hover:text-white'
+                ? 'border-[#24D2E9] bg-[#E9F9FB] text-[#121D20]'
+                : 'border-[#DCE7E9] bg-white text-[#64757A] hover:text-[#121D20]'
             }`}
           >
             {tab.label}
@@ -76,16 +76,16 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* Graph Canvas Container */}
       <div
-        className={`rounded-xl border border-[#263449] bg-[#101722] p-4 ${
+        className={`rounded-xl border border-[#DCE7E9] bg-white p-4 shadow-xs ${
           fullscreen ? 'fixed inset-4 z-50 flex flex-col' : ''
         }`}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <Network className="h-4 w-4 text-[#168BFF]" />
+            <Network className="h-4 w-4 text-[#3C5BE7]" />
             <div>
-              <h2 className="text-sm font-semibold text-white">{currentTab.label}</h2>
-              <p className="text-xs text-[#91A0B5]">{currentTab.description}</p>
+              <h2 className="text-sm font-semibold text-[#121D20]">{currentTab.label}</h2>
+              <p className="text-xs text-[#64757A]">{currentTab.description}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -93,7 +93,7 @@ export const AnalyticsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setFullscreen((f) => !f)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#263449] bg-[#151F2D] px-3 py-1.5 text-xs font-medium text-white hover:border-[#364966]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] px-3 py-1.5 text-xs font-medium text-[#121D20] hover:bg-[#E9F9FB]"
             >
               {fullscreen ? (
                 <>
@@ -111,7 +111,7 @@ export const AnalyticsPage: React.FC = () => {
         </div>
 
         <div
-          className={`w-full overflow-hidden rounded-lg border border-[#263449] bg-[#080B12] ${
+          className={`w-full overflow-hidden rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] ${
             fullscreen ? 'flex-1' : 'h-[480px]'
           }`}
         >
@@ -122,9 +122,9 @@ export const AnalyticsPage: React.FC = () => {
             onEdgesChange={onEdgesChange}
             fitView
           >
-            <Background color="#263449" gap={24} />
+            <Background color="#DCE7E9" gap={24} />
             <Controls />
-            <MiniMap nodeColor="#168BFF" maskColor="rgba(8, 11, 18, 0.75)" />
+            <MiniMap nodeColor="#24D2E9" maskColor="rgba(245, 249, 250, 0.75)" />
           </ReactFlow>
         </div>
       </div>

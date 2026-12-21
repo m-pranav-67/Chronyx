@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Clock, CheckCircle2, AlertTriangle, HelpCircle, Sliders } from 'lucide-react';
+import { Clock, CheckCircle2, AlertTriangle, HelpCircle, Sliders } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { GlideTabs } from '../../components/interactions/GlideTabs';
+import { ToggleSquash } from '../../components/interactions/ToggleSquash';
+import { LiquidProgress } from '../../components/interactions/LiquidProgress';
 import { useToast } from '../../hooks/useToast';
 import type { VerificationStatus } from '../../types/chronyx';
 
@@ -29,22 +32,13 @@ export const VerificationPage: React.FC = () => {
       />
 
       {/* Status Filter Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {VERIFICATION_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setActiveTab(tab)}
-            className={`rounded-lg border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-              activeTab === tab
-                ? 'border-[#168BFF] bg-[#168BFF]/15 text-[#168BFF]'
-                : 'border-[#263449] bg-[#101722] text-[#91A0B5] hover:text-white'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
+      <GlideTabs
+        items={VERIFICATION_TABS}
+        value={activeTab}
+        onChange={setActiveTab}
+        layoutId="verification-status-pill"
+        ariaLabel="Verification status filter"
+      />
 
       {/* Overview Buckets */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -58,13 +52,13 @@ export const VerificationPage: React.FC = () => {
           return (
             <div
               key={bucket.label}
-              className="rounded-xl border border-[#263449] bg-[#101722] p-4"
+              className="rounded-xl border border-[#DCE7E9] bg-white p-4 shadow-xs"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#91A0B5]">{bucket.label}</span>
-                <Icon className="h-4 w-4 text-[#168BFF]" />
+                <span className="text-xs font-medium text-[#64757A]">{bucket.label}</span>
+                <Icon className="h-4 w-4 text-[#3C5BE7]" />
               </div>
-              <p className="mt-3 font-mono text-2xl font-semibold text-white">—</p>
+              <p className="mt-3 font-mono text-2xl font-semibold text-[#121D20]">—</p>
             </div>
           );
         })}
@@ -73,21 +67,21 @@ export const VerificationPage: React.FC = () => {
       {/* Main Split: Results & Configuration */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
-          <div className="rounded-xl border border-[#263449] bg-[#101722] p-5">
+          <div className="rounded-xl border border-[#DCE7E9] bg-white p-5 shadow-xs">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white">Verification History & Results</h2>
+              <h2 className="text-sm font-semibold text-[#121D20]">Verification History & Results</h2>
               <StatusBadge label={`Filter: ${activeTab}`} />
             </div>
             <EmptyState
-              icon={ShieldCheck}
+              glyph="verification"
               title="Verification results will appear here after integration."
               description="Connect a verification runner to compare original failure behaviour against proposed patches."
             />
           </div>
 
           {/* Detail Structure */}
-          <div className="rounded-xl border border-[#263449] bg-[#101722] p-5">
-            <h2 className="mb-4 text-sm font-semibold text-white">Verification Comparison Structure</h2>
+          <div className="rounded-xl border border-[#DCE7E9] bg-white p-5 shadow-xs">
+            <h2 className="mb-4 text-sm font-semibold text-[#121D20]">Verification Comparison Structure</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               {[
                 'Original Failure Behaviour',
@@ -99,10 +93,10 @@ export const VerificationPage: React.FC = () => {
               ].map((section) => (
                 <div
                   key={section}
-                  className="rounded-lg border border-dashed border-[#263449] bg-[#080B12] p-4"
+                  className="rounded-lg border border-dashed border-[#DCE7E9] bg-[#F5F9FA] p-4"
                 >
-                  <p className="text-xs font-medium text-white">{section}</p>
-                  <p className="mt-1 text-[11px] text-[#91A0B5]">Awaiting verification run</p>
+                  <p className="text-xs font-medium text-[#121D20]">{section}</p>
+                  <p className="mt-1 text-[11px] text-[#64757A]">Awaiting verification run</p>
                 </div>
               ))}
             </div>
@@ -110,30 +104,30 @@ export const VerificationPage: React.FC = () => {
         </div>
 
         {/* Verification Configuration */}
-        <div className="rounded-xl border border-[#263449] bg-[#101722] p-5 lg:col-span-4 h-fit">
-          <div className="mb-4 flex items-center gap-2 border-b border-[#263449] pb-3">
-            <Sliders className="h-4 w-4 text-[#168BFF]" />
-            <h2 className="text-sm font-semibold text-white">Verification Configuration</h2>
+        <div className="rounded-xl border border-[#DCE7E9] bg-white p-5 lg:col-span-4 h-fit shadow-xs">
+          <div className="mb-4 flex items-center gap-2 border-b border-[#DCE7E9] pb-3">
+            <Sliders className="h-4 w-4 text-[#3C5BE7]" />
+            <h2 className="text-sm font-semibold text-[#121D20]">Verification Configuration</h2>
           </div>
           <div className="space-y-4">
-            <label className="flex items-center justify-between text-xs text-white">
+            <LiquidProgress value={null} label="Verification Confidence" />
+            <div className="flex items-center justify-between text-xs text-[#121D20]">
               <span>Strict Regression Gate</span>
-              <input
-                type="checkbox"
+              <ToggleSquash
                 checked={strictMode}
-                onChange={(e) => setStrictMode(e.target.checked)}
-                className="h-4 w-4 accent-[#168BFF]"
+                onChange={setStrictMode}
+                label="Strict Regression Gate"
               />
-            </label>
+            </div>
             <div>
-              <label className="block text-xs font-medium text-white">
+              <label className="block text-xs font-medium text-[#121D20]">
                 Execution Timeout (seconds)
               </label>
               <input
                 type="number"
                 value={timeoutSeconds}
                 onChange={(e) => setTimeoutSeconds(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#263449] bg-[#080B12] px-3 py-2 text-xs font-mono text-white focus:border-[#168BFF] focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] px-3 py-2 text-xs font-mono text-[#121D20] focus:border-[#24D2E9] focus:outline-none"
               />
             </div>
             <button
@@ -145,7 +139,7 @@ export const VerificationPage: React.FC = () => {
                   variant: 'info',
                 })
               }
-              className="w-full rounded-lg bg-[#168BFF] py-2 text-xs font-medium text-white hover:bg-[#0866D9] transition-colors"
+              className="w-full rounded-lg bg-[#24D2E9] py-2 text-xs font-semibold text-[#121D20] hover:bg-[#1EC0D6] transition-colors"
             >
               Save Local Preferences
             </button>

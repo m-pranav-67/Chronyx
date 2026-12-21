@@ -66,7 +66,7 @@ export const EvidencePage: React.FC = () => {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0866D9] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#24D2E9] px-3.5 py-2 text-xs font-semibold text-[#121D20] hover:bg-[#1EC0D6] transition-colors"
           >
             <Upload className="h-3.5 w-3.5" />
             Select Local Evidence
@@ -96,22 +96,22 @@ export const EvidencePage: React.FC = () => {
         }}
         className={`rounded-xl border border-dashed p-6 text-center transition-colors ${
           dragActive
-            ? 'border-[#168BFF] bg-[#168BFF]/10'
-            : 'border-[#263449] bg-[#101722]/60'
+            ? 'border-[#24D2E9] bg-[#E9F9FB]'
+            : 'border-[#DCE7E9] bg-white'
         }`}
       >
-        <Upload className="mx-auto h-6 w-6 text-[#168BFF]" />
-        <p className="mt-2 text-xs font-medium text-white">
+        <Upload className="mx-auto h-6 w-6 text-[#3C5BE7]" />
+        <p className="mt-2 text-xs font-medium text-[#121D20]">
           Drag and drop local evidence files here, or{' '}
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="text-[#168BFF] hover:underline"
+            className="text-[#3C5BE7] hover:underline"
           >
             browse files
           </button>
         </p>
-        <p className="mt-1 text-[11px] text-[#91A0B5]">
+        <p className="mt-1 text-[11px] text-[#64757A]">
           Selected files are held in local browser memory only; no backend upload or processing is
           performed.
         </p>
@@ -120,13 +120,13 @@ export const EvidencePage: React.FC = () => {
       {/* Search & Category Filters */}
       <div className="space-y-3">
         <div className="relative max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#91A0B5]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64757A]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search evidence by filename..."
-            className="w-full rounded-lg border border-[#263449] bg-[#101722] py-2 pl-9 pr-3 text-xs text-white placeholder-[#91A0B5]/70 focus:border-[#168BFF] focus:outline-none"
+            className="w-full rounded-lg border border-[#DCE7E9] bg-white py-2 pl-9 pr-3 text-xs text-[#121D20] placeholder-[#64757A]/70 focus:border-[#24D2E9] focus:outline-none"
           />
         </div>
 
@@ -138,8 +138,8 @@ export const EvidencePage: React.FC = () => {
               onClick={() => setCategory(cat)}
               className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                 category === cat
-                  ? 'border-[#168BFF] bg-[#168BFF]/15 text-[#168BFF]'
-                  : 'border-[#263449] bg-[#101722] text-[#91A0B5] hover:text-white'
+                  ? 'border-[#24D2E9] bg-[#E9F9FB] text-[#121D20]'
+                  : 'border-[#DCE7E9] bg-white text-[#64757A] hover:text-[#121D20]'
               }`}
             >
               {cat}

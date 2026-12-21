@@ -73,34 +73,34 @@ export const AgentsPage: React.FC = () => {
           <div
             key={agent.id}
             onClick={() => setSelectedAgent(agent)}
-            className="cursor-pointer rounded-xl border border-[#263449] bg-[#101722] p-5 hover:border-[#168BFF]/50 transition-colors"
+            className="cursor-pointer rounded-xl border border-[#DCE7E9] bg-white p-5 hover:border-[#24D2E9] transition-colors shadow-xs"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#263449] bg-[#151F2D] text-[#168BFF]">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] text-[#3C5BE7]">
                   <Bot className="h-4 w-4" />
                 </div>
-                <h3 className="text-sm font-semibold text-white">{agent.role}</h3>
+                <h3 className="text-sm font-semibold text-[#121D20]">{agent.role}</h3>
               </div>
               <StatusBadge label={agent.connectionStatus} variant="neutral" />
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-[#91A0B5]">{agent.description}</p>
+            <p className="mt-3 text-xs leading-relaxed text-[#64757A]">{agent.description}</p>
           </div>
         ))}
       </div>
 
       {/* Empty Agent Orchestration Canvas */}
-      <div className="rounded-xl border border-[#263449] bg-[#101722] p-5">
+      <div className="rounded-xl border border-[#DCE7E9] bg-white p-5 shadow-xs">
         <div className="mb-3 flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-white">Agent Orchestration Canvas</h2>
-            <p className="text-xs text-[#91A0B5]">
+            <h2 className="text-sm font-semibold text-[#121D20]">Agent Orchestration Canvas</h2>
+            <p className="text-xs text-[#64757A]">
               Empty orchestration canvas ready for future agent service integration.
             </p>
           </div>
           <StatusBadge label="0 Active Nodes" />
         </div>
-        <div className="h-[340px] w-full overflow-hidden rounded-lg border border-[#263449] bg-[#080B12]">
+        <div className="h-[340px] w-full overflow-hidden rounded-lg border border-[#DCE7E9] bg-[#F5F9FA]">
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -109,7 +109,7 @@ export const AgentsPage: React.FC = () => {
             onConnect={onConnect}
             fitView
           >
-            <Background color="#263449" gap={24} />
+            <Background color="#DCE7E9" gap={24} />
             <Controls />
           </ReactFlow>
         </div>

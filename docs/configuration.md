@@ -4,6 +4,10 @@
 
 Chronyx accepts UTF-8 YAML configuration files describing services and their structural dependencies:
 
+## Example Test Configuration
+
+The following fixture (from `backend/tests/test_discovery.py`) is accepted by `POST /api/v1/discovery/parse`:
+
 ```yaml
 services:
   - id: api-gateway

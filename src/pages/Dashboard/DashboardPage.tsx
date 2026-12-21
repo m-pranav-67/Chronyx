@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FolderGit2,
@@ -13,14 +13,119 @@ import {
   FileText,
   ArrowRight,
   BarChart3,
+  RefreshCw,
+  Upload,
 } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
 import { PageHeader } from '../../components/common/PageHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { DependencyGraph } from '../../components/DependencyGraph/DependencyGraph';
+import {
+  chronyxApi,
+  type DependencyGraphResponse,
+  type DiscoveredService,
+  type HealthResponse,
+  type ServiceGraphDetailsResponse,
+} from '../../services/apiClient';
+
+type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [services, setServices] = useState<DiscoveredService[]>([]);
+  const [graph, setGraph] = useState<DependencyGraphResponse | null>(null);
+  const [unknownDeps, setUnknownDeps] = useState<Record<string, string[]>>({});
+  const [selectedService, setSelectedService] = useState<ServiceGraphDetailsResponse | null>(null);
+  const [yamlInput, setYamlInput] = useState<string>('');
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [isParsing, setIsParsing] = useState<boolean>(false);
+  const [activeView, setActiveView] = useState<'graph' | 'inventory'>('graph');
+
+  const loadBackendData = useCallback(async () => {
+    setConnectionState('connecting');
+    setConnectionError(null);
+    try {
+      const healthData = await chronyxApi.getHealth();
+      setHealth(healthData);
+      setConnectionState('connected');
+
+      const [svcList, graphData] = await Promise.all([
+        chronyxApi.getServices(),
+        chronyxApi.getGraph(),
+      ]);
+      setServices(svcList);
+      setGraph(graphData);
+    } catch (err) {
+      setConnectionState('disconnected');
+      setHealth(null);
+      setConnectionError(err instanceof Error ? err.message : 'Unable to reach backend');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBackendData();
+  }, [loadBackendData]);
+
+  const handleParseYaml = async () => {
+    if (!yamlInput.trim()) {
+      setParseError('Please provide YAML configuration content.');
+      return;
+    }
+    setIsParsing(true);
+    setParseError(null);
+    try {
+      const result = await chronyxApi.parseConfig(yamlInput);
+      setServices(result.services);
+      setUnknownDeps(result.unknown_dependencies);
+      const graphData = await chronyxApi.getGraph();
+      setGraph(graphData);
+      setSelectedService(null);
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'Configuration parsing failed');
+    } finally {
+      setIsParsing(false);
+    }
+  };
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setIsParsing(true);
+    setParseError(null);
+    try {
+      const result = await chronyxApi.parseConfigFile(file);
+      setServices(result.services);
+      setUnknownDeps(result.unknown_dependencies);
+      const graphData = await chronyxApi.getGraph();
+      setGraph(graphData);
+      setSelectedService(null);
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'File upload parsing failed');
+    } finally {
+      setIsParsing(false);
+      event.target.value = '';
+    }
+  };
+
+  const handleInspectService = async (serviceId: string) => {
+    try {
+      const details = await chronyxApi.getServiceGraphDetails(serviceId);
+      setSelectedService(details);
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'Failed to load service details');
+    }
+  };
+
+  const headerBadge =
+    connectionState === 'connected'
+      ? `Connected (${health?.environment ?? 'unknown'})`
+      : connectionState === 'connecting'
+        ? 'Connecting...'
+        : 'Disconnected';
 
   const metrics = [
     { label: 'Total Projects', value: '—', icon: FolderGit2 },
@@ -56,18 +161,34 @@ export const DashboardPage: React.FC = () => {
       <PageHeader
         title="Operational Dashboard"
         description="Overview of connected repositories, failure investigations, and verification status."
-        badge="No Backend Connected"
+        badge={headerBadge}
         actions={
-          <button
-            type="button"
-            onClick={() => navigate('/investigations')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0866D9] transition-colors"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Investigation
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadBackendData()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#263449] bg-[#151F2D] px-3 py-2 text-xs font-medium text-white hover:border-[#168BFF]/50 transition-colors"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/investigations')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0866D9] transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Investigation
+            </button>
+          </div>
         }
       />
+
+      {connectionState === 'disconnected' && connectionError && (
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+          Backend disconnected: {connectionError}
+        </div>
+      )}
 
       {/* Six Metric Card Structures */}
       <section aria-label="Key Metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -136,6 +257,146 @@ export const DashboardPage: React.FC = () => {
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* Service Discovery & Dependency Graph */}
+      <section className="rounded-xl border border-[#263449] bg-[#101722] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Service Discovery & Dependency Graph</h2>
+            <p className="text-xs text-[#91A0B5]">
+              Upload or paste a YAML service configuration to inspect normalized inventory and structural dependencies (A → B means A depends on B).
+            </p>
+          </div>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#263449] bg-[#151F2D] px-3 py-1.5 text-xs font-medium text-white hover:border-[#168BFF]/50 transition-colors">
+            <Upload className="h-3.5 w-3.5 text-[#168BFF]" />
+            <span>Upload YAML</span>
+            <input
+              type="file"
+              accept=".yaml,.yml"
+              onChange={(e) => void handleFileUpload(e)}
+              className="hidden"
+            />
+          </label>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-2">
+            <details className="rounded-lg border border-[#263449] bg-[#151F2D] px-3 py-2 text-xs text-[#91A0B5]">
+              <summary className="cursor-pointer font-medium text-white">
+                View configuration format
+              </summary>
+              <pre className="mt-2 overflow-x-auto font-mono text-[11px] text-[#91A0B5]">{`services:
+  - id: api-gateway        # required, unique
+    name: API Gateway      # optional (defaults to id)
+    type: gateway          # optional (defaults to "service")
+    ports: [8080]          # optional (1-65535)
+    dependencies:          # optional (string or {target, type})
+      - user-service
+  - id: user-service
+    name: User Service
+    type: backend
+    ports: [8001]
+    dependencies: []`}</pre>
+            </details>
+            <textarea
+              value={yamlInput}
+              onChange={(e) => setYamlInput(e.target.value)}
+              placeholder="Paste YAML service configuration (e.g. services: [...])"
+              rows={6}
+              className="w-full rounded-lg border border-[#263449] bg-[#0B111A] p-3 font-mono text-xs text-white placeholder-[#5B6B82] focus:border-[#168BFF] focus:outline-none"
+            />
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                disabled={isParsing || connectionState !== 'connected'}
+                onClick={() => void handleParseYaml()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0866D9] disabled:opacity-50 transition-colors"
+              >
+                {isParsing ? 'Parsing...' : 'Parse Configuration'}
+              </button>
+              <span className="text-xs text-[#91A0B5]">
+                Discovered: {services.length} | Edges: {graph?.total_edges ?? 0}
+              </span>
+            </div>
+            {parseError && (
+              <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                {parseError}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3 rounded-lg border border-[#263449] bg-[#151F2D] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-lg border border-[#263449] bg-[#101722] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setActiveView('graph')}
+                  className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                    activeView === 'graph'
+                      ? 'bg-[#168BFF] text-white'
+                      : 'text-[#91A0B5] hover:text-white'
+                  }`}
+                >
+                  Dependency Graph
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView('inventory')}
+                  className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                    activeView === 'inventory'
+                      ? 'bg-[#168BFF] text-white'
+                      : 'text-[#91A0B5] hover:text-white'
+                  }`}
+                >
+                  Inventory ({services.length})
+                </button>
+              </div>
+              {graph && graph.cycles.length > 0 && (
+                <StatusBadge label={`${graph.cycles.length} Cycle(s)`} variant="warning" />
+              )}
+            </div>
+
+            {activeView === 'graph' ? (
+              <DependencyGraph graphData={graph} />
+            ) : services.length === 0 ? (
+              <p className="text-xs text-[#91A0B5]">
+                No service configuration loaded yet. Upload or paste YAML to populate inventory.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-[460px] overflow-y-auto">
+                {services.map((svc) => (
+                  <button
+                    key={svc.id}
+                    type="button"
+                    onClick={() => void handleInspectService(svc.id)}
+                    className="flex w-full items-center justify-between rounded-md border border-[#263449] bg-[#101722] px-3 py-2 text-left text-xs hover:border-[#168BFF]/50 transition-colors"
+                  >
+                    <div>
+                      <span className="font-medium text-white">{svc.name}</span>
+                      <span className="ml-2 font-mono text-[11px] text-[#91A0B5]">({svc.id})</span>
+                    </div>
+                    <span className="font-mono text-[11px] text-[#91A0B5]">{svc.status}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {Object.keys(unknownDeps).length > 0 && (
+              <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                Unknown dependencies: {JSON.stringify(unknownDeps)}
+              </div>
+            )}
+
+            {activeView === 'inventory' && selectedService && (
+              <div className="rounded-md border border-[#263449] bg-[#101722] p-3 text-xs text-[#91A0B5] space-y-1">
+                <p className="font-semibold text-white">{selectedService.name} ({selectedService.service_id})</p>
+                <p>Direct dependencies: {selectedService.direct_dependencies.join(', ') || 'None'}</p>
+                <p>Dependent services: {selectedService.dependent_services.join(', ') || 'None'}</p>
+              </div>
+            )}
+          </div>
         </div>
       </section>
 

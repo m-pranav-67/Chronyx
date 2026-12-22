@@ -97,21 +97,40 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, init);
-  if (!response.ok) {
-    let detail = `Request failed with status ${response.status}`;
-    try {
-      const errBody = (await response.json()) as { detail?: string };
-      if (errBody.detail) {
-        detail = errBody.detail;
+async function requestJson<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = 5000
+): Promise<T> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      let detail = `Request failed with status ${response.status}`;
+      try {
+        const errBody = (await response.json()) as { detail?: string };
+        if (errBody.detail) {
+          detail = errBody.detail;
+        }
+      } catch {
+        // Ignore non-JSON error bodies
       }
-    } catch {
-      // Ignore non-JSON error bodies
+      throw new ApiError(response.status, detail);
     }
-    throw new ApiError(response.status, detail);
+    return (await response.json()) as T;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiError(408, `Request timed out after ${timeoutMs}ms`);
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timeoutId);
   }
-  return (await response.json()) as T;
 }
 
 export const chronyxApi = {

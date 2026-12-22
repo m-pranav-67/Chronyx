@@ -85,6 +85,137 @@ export interface ServiceGraphDetailsResponse {
   is_isolated: boolean;
 }
 
+export type RuntimeHealthState = 'UNKNOWN' | 'HEALTHY' | 'DEGRADED' | 'UNAVAILABLE';
+
+export interface HealthEvidenceItem {
+  evidence_type: string;
+  source: string;
+  observed_value: number | string | null;
+  threshold: number | string | null;
+  timestamp: string;
+  rule: string;
+  explanation: string;
+  record_id: string | null;
+}
+
+export interface RuntimeHealthEvaluation {
+  service_id: string;
+  status: RuntimeHealthState;
+  evaluated_at: string;
+  last_observed_at: string | null;
+  evidence_count: number;
+  reason: string;
+  evidence: HealthEvidenceItem[];
+  staleness_seconds: number | null;
+  evaluation_version: string;
+}
+
+export type DependencyClassification = 'OBSERVED' | 'DECLARED_ONLY' | 'UNVERIFIED';
+
+export interface RuntimeDependencyRecord {
+  source_service_id: string;
+  target_service_id: string;
+  relationship_type: string;
+  evidence_type: string;
+  classification: DependencyClassification;
+  first_observed_at: string | null;
+  last_observed_at: string | null;
+  observation_count: number;
+  trace_ids: string[];
+  span_ids: string[];
+  evidence_summary: string;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  limit: number;
+  offset: number;
+  returned_count: number;
+  has_more: boolean;
+}
+
+export interface MetricSample {
+  id: string;
+  service_id: string;
+  metric_name: string;
+  metric_value: number;
+  unit: string;
+  timestamp: string;
+  source: string;
+  resource_attributes: Record<string, unknown>;
+  metric_attributes: Record<string, unknown>;
+}
+
+export interface MetricBucket {
+  bucket_start: string;
+  value: number;
+  sample_count: number;
+}
+
+export interface MetricAggregationResponse {
+  service_id: string;
+  metric_name: string;
+  aggregation: string;
+  interval_seconds: number;
+  unit: string | null;
+  buckets: MetricBucket[];
+  start_time: string | null;
+  end_time: string | null;
+}
+
+export interface TraceRecord {
+  trace_id: string;
+  root_service_id: string | null;
+  start_time: string;
+  end_time: string;
+  duration_ms: number;
+  status: string;
+  span_count: number;
+}
+
+export interface SpanRecord {
+  trace_id: string;
+  span_id: string;
+  parent_span_id: string | null;
+  service_id: string;
+  operation_name: string;
+  start_time: string;
+  end_time: string;
+  duration_ms: number;
+  status: string;
+  span_kind: string;
+  attributes: Record<string, unknown>;
+}
+
+export interface TraceDetailResponse {
+  trace: TraceRecord;
+  spans: SpanRecord[];
+  failed_span_count: number;
+}
+
+export interface LogRecord {
+  id: string;
+  service_id: string;
+  timestamp: string;
+  severity: string;
+  message: string;
+  trace_id: string | null;
+  span_id: string | null;
+  attributes: Record<string, unknown>;
+}
+
+export interface ServiceTelemetrySummaryResponse {
+  service_id: string;
+  name: string;
+  type: string;
+  health: RuntimeHealthEvaluation | null;
+  recent_metrics: MetricSample[];
+  recent_traces: TraceRecord[];
+  recent_logs: LogRecord[];
+  dependencies: RuntimeDependencyRecord[];
+  last_telemetry_at: string | null;
+}
+
 export class ApiError extends Error {
   status: number;
   detail: string;
@@ -166,4 +297,69 @@ export const chronyxApi = {
 
   getServiceGraphDetails: (serviceId: string): Promise<ServiceGraphDetailsResponse> =>
     requestJson<ServiceGraphDetailsResponse>(`/graph/${encodeURIComponent(serviceId)}`),
+
+  getRuntimeHealth: (): Promise<RuntimeHealthEvaluation[]> =>
+    requestJson<RuntimeHealthEvaluation[]>('/telemetry/health'),
+
+  evaluateRuntimeHealth: (): Promise<RuntimeHealthEvaluation[]> =>
+    requestJson<RuntimeHealthEvaluation[]>('/telemetry/health/evaluate', { method: 'POST' }),
+
+  getRuntimeDependencies: (): Promise<RuntimeDependencyRecord[]> =>
+    requestJson<RuntimeDependencyRecord[]>('/telemetry/dependencies'),
+
+  getMetrics: (params?: { service_id?: string; metric_name?: string; limit?: number }): Promise<PaginatedResponse<MetricSample>> => {
+    const qs = new URLSearchParams();
+    if (params?.service_id) qs.set('service_id', params.service_id);
+    if (params?.metric_name) qs.set('metric_name', params.metric_name);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return requestJson<PaginatedResponse<MetricSample>>(`/telemetry/metrics${q ? `?${q}` : ''}`);
+  },
+
+  getMetricAggregation: (params: {
+    service_id: string;
+    metric_name: string;
+    aggregation?: string;
+    interval?: number;
+  }): Promise<MetricAggregationResponse> => {
+    const qs = new URLSearchParams({
+      service_id: params.service_id,
+      metric_name: params.metric_name,
+      aggregation: params.aggregation ?? 'avg',
+      interval: String(params.interval ?? 60),
+    });
+    return requestJson<MetricAggregationResponse>(`/telemetry/metrics/aggregate?${qs.toString()}`);
+  },
+
+  getTraces: (params?: { service_id?: string; limit?: number }): Promise<PaginatedResponse<TraceRecord>> => {
+    const qs = new URLSearchParams();
+    if (params?.service_id) qs.set('service_id', params.service_id);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return requestJson<PaginatedResponse<TraceRecord>>(`/telemetry/traces${q ? `?${q}` : ''}`);
+  },
+
+  getTraceDetail: (traceId: string): Promise<TraceDetailResponse> =>
+    requestJson<TraceDetailResponse>(`/telemetry/traces/${encodeURIComponent(traceId)}`),
+
+  getTraceLogs: (traceId: string): Promise<PaginatedResponse<LogRecord>> =>
+    requestJson<PaginatedResponse<LogRecord>>(`/telemetry/traces/${encodeURIComponent(traceId)}/logs`),
+
+  getLogs: (params?: {
+    service_id?: string;
+    severity?: string;
+    search?: string;
+    limit?: number;
+  }): Promise<PaginatedResponse<LogRecord>> => {
+    const qs = new URLSearchParams();
+    if (params?.service_id) qs.set('service_id', params.service_id);
+    if (params?.severity) qs.set('severity', params.severity);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return requestJson<PaginatedResponse<LogRecord>>(`/telemetry/logs${q ? `?${q}` : ''}`);
+  },
+
+  getServiceSummary: (serviceId: string): Promise<ServiceTelemetrySummaryResponse> =>
+    requestJson<ServiceTelemetrySummaryResponse>(`/telemetry/services/${encodeURIComponent(serviceId)}/summary`),
 };

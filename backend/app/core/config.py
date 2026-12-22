@@ -30,6 +30,32 @@ class Settings(BaseSettings):
         description="Optional path to a YAML service discovery configuration file",
     )
 
+    # Telemetry SQLite storage settings
+    telemetry_db_path: str = Field(
+        default="data/chronyx_telemetry.db",
+        description="Path to the SQLite telemetry database file",
+    )
+    telemetry_sqlite_wal: bool = Field(
+        default=True,
+        description="Enable SQLite Write-Ahead Logging (WAL) mode",
+    )
+    telemetry_max_records: int = Field(
+        default=100000,
+        ge=100,
+        description="Maximum retained records per telemetry table",
+    )
+    telemetry_retention_hours: int = Field(
+        default=24,
+        ge=1,
+        description="Retention duration in hours for telemetry records",
+    )
+    telemetry_query_limit: int = Field(
+        default=500,
+        ge=1,
+        le=5000,
+        description="Default maximum number of records returned per query",
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

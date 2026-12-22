@@ -11,6 +11,7 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
   { label: 'Projects', path: '/projects', glyph: 'repository' },
   { label: 'Incidents', path: '/incidents', glyph: 'investigation' },
   { label: 'Investigations', path: '/investigations', glyph: 'investigation' },
+  { label: 'Remediation', path: '/remediation', glyph: 'patch' },
   { label: 'Execution Traces', path: '/traces', glyph: 'trace' },
   { label: 'Evidence Vault', path: '/evidence', glyph: 'evidence' },
   { label: 'Patch Inspector', path: '/patches', glyph: 'patch' },

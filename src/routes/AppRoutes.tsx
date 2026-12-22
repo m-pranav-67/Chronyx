@@ -15,6 +15,12 @@ import { AgentsPage } from '../pages/Agents/AgentsPage';
 import { AnalyticsPage } from '../pages/Analytics/AnalyticsPage';
 import { ReportsPage } from '../pages/Reports/ReportsPage';
 import { SettingsPage } from '../pages/Settings/SettingsPage';
+import { RemediationCenterPage } from '../pages/Remediation/RemediationCenterPage';
+import { RecommendationsPage } from '../pages/Remediation/RecommendationsPage';
+import { RecommendationDetailPage } from '../pages/Remediation/RecommendationDetailPage';
+import { ApprovalsPage } from '../pages/Remediation/ApprovalsPage';
+import { ExecutionsPage } from '../pages/Remediation/ExecutionsPage';
+import { RecoveryPage } from '../pages/Remediation/RecoveryPage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -35,6 +41,13 @@ export const AppRoutes: React.FC = () => {
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/remediation" element={<RemediationCenterPage />} />
+          <Route path="/remediation/recommendations" element={<RecommendationsPage />} />
+          <Route path="/remediation/recommendations/:recommendationId" element={<RecommendationDetailPage />} />
+          <Route path="/remediation/approvals" element={<ApprovalsPage />} />
+          <Route path="/remediation/executions" element={<ExecutionsPage />} />
+          <Route path="/remediation/recovery" element={<RecoveryPage />} />
+          <Route path="/remediation/rollbacks" element={<RecoveryPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

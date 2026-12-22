@@ -5,7 +5,9 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
+from app.api.telemetry import get_health_evaluator
 from app.core.database import InventoryStore, get_inventory_store
+from app.telemetry.health_evaluator import RuntimeHealthEvaluator
 from app.incidents.storage import IncidentStorage, get_incident_storage
 from app.rca.investigation_storage import InvestigationStorage, get_investigation_storage
 from app.remediation.approval_models import (
@@ -37,6 +39,9 @@ from app.remediation.execution.service import (
     ExecutionService,
 )
 from app.remediation.execution.storage import ExecutionStorage, get_execution_storage
+from app.remediation.recovery.engine import RecoveryConflictError, RecoveryNotFoundError, RecoveryVerificationEngine
+from app.remediation.recovery.models import CreateRollbackRequest, RecoverySummaryResponse, RecoveryVerification, RollbackAuditEvent, RollbackRecord, UpdateRollbackStatusRequest
+from app.remediation.recovery.storage import RecoveryStorage, get_recovery_storage
 from app.remediation.impact_analyzer import ImpactAnalyzer
 from app.remediation.models import (
     RecommendationCollection,
@@ -765,3 +770,174 @@ def get_recommendation_executions(
         returned_count=len(items),
         has_more=has_more,
     )
+
+
+def get_recovery_engine(
+    recovery_storage: RecoveryStorage = Depends(get_recovery_storage),
+    exec_storage: ExecutionStorage = Depends(get_execution_storage),
+    rec_storage: RecommendationStorage = Depends(get_recommendation_storage),
+    health_evaluator: RuntimeHealthEvaluator = Depends(get_health_evaluator),
+) -> RecoveryVerificationEngine:
+    """FastAPI dependency provider for RecoveryVerificationEngine."""
+    return RecoveryVerificationEngine(
+        recovery_storage=recovery_storage,
+        exec_storage=exec_storage,
+        rec_storage=rec_storage,
+        health_evaluator=health_evaluator,
+    )
+
+
+@router.post(
+    "/executions/{execution_id}/verify-recovery",
+    response_model=RecoveryVerification,
+    status_code=status.HTTP_201_CREATED,
+)
+def verify_execution_recovery(
+    execution_id: str,
+    engine: RecoveryVerificationEngine = Depends(get_recovery_engine),
+) -> RecoveryVerification:
+    """Verify service recovery after remediation execution using fresh telemetry."""
+    try:
+        return engine.verify_recovery(execution_id)
+    except RecoveryNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/executions/{execution_id}/recovery", response_model=RecoveryVerification)
+def get_execution_recovery(
+    execution_id: str,
+    storage: RecoveryStorage = Depends(get_recovery_storage),
+) -> RecoveryVerification:
+    """Retrieve persisted recovery verification for an execution."""
+    ver = storage.get_verification_by_execution(execution_id)
+    if ver is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Recovery verification for execution '{execution_id}' not found.",
+        )
+    return ver
+
+
+@router.get("/recovery-verifications", response_model=PaginatedResponse[RecoveryVerification])
+def list_recovery_verifications(
+    recommendation_id: Optional[str] = None,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    storage: RecoveryStorage = Depends(get_recovery_storage),
+) -> PaginatedResponse[RecoveryVerification]:
+    """List persisted recovery verifications."""
+    items, has_more = storage.list_verifications(
+        recommendation_id=recommendation_id, limit=limit, offset=offset
+    )
+    return PaginatedResponse(
+        items=items, limit=limit, offset=offset, returned_count=len(items), has_more=has_more
+    )
+
+
+@router.get("/recovery-verifications/{verification_id}", response_model=RecoveryVerification)
+def get_recovery_verification(
+    verification_id: str,
+    storage: RecoveryStorage = Depends(get_recovery_storage),
+) -> RecoveryVerification:
+    ver = storage.get_verification(verification_id)
+    if ver is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Verification '{verification_id}' not found.",
+        )
+    return ver
+
+
+@router.post(
+    "/executions/{execution_id}/rollback-recommendations",
+    response_model=RollbackRecord,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_rollback_recommendation(
+    execution_id: str,
+    payload: CreateRollbackRequest,
+    engine: RecoveryVerificationEngine = Depends(get_recovery_engine),
+) -> RollbackRecord:
+    """Create a rollback recommendation for an execution."""
+    try:
+        return engine.recommend_rollback(execution_id, payload.reason, payload.trigger)
+    except RecoveryNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/rollbacks", response_model=PaginatedResponse[RollbackRecord])
+def list_rollbacks(
+    recommendation_id: Optional[str] = None,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    storage: RecoveryStorage = Depends(get_recovery_storage),
+) -> PaginatedResponse[RollbackRecord]:
+    items, has_more = storage.list_rollbacks(
+        recommendation_id=recommendation_id, limit=limit, offset=offset
+    )
+    return PaginatedResponse(
+        items=items, limit=limit, offset=offset, returned_count=len(items), has_more=has_more
+    )
+
+
+@router.get("/rollbacks/{rollback_id}", response_model=RollbackRecord)
+def get_rollback(
+    rollback_id: str,
+    storage: RecoveryStorage = Depends(get_recovery_storage),
+) -> RollbackRecord:
+    rbk = storage.get_rollback(rollback_id)
+    if rbk is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Rollback '{rollback_id}' not found.",
+        )
+    return rbk
+
+
+@router.patch("/rollbacks/{rollback_id}/status", response_model=RollbackRecord)
+def update_rollback_status(
+    rollback_id: str,
+    payload: UpdateRollbackStatusRequest,
+    engine: RecoveryVerificationEngine = Depends(get_recovery_engine),
+) -> RollbackRecord:
+    try:
+        return engine.update_rollback_status(
+            rollback_id=rollback_id,
+            new_status=payload.status,
+            actor=payload.actor,
+            reason=payload.reason,
+            approval_id=payload.approval_id,
+        )
+    except RecoveryNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except RecoveryConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/rollbacks/{rollback_id}/audit", response_model=List[RollbackAuditEvent])
+def get_rollback_audit(
+    rollback_id: str,
+    storage: RecoveryStorage = Depends(get_recovery_storage),
+) -> List[RollbackAuditEvent]:
+    if storage.get_rollback(rollback_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Rollback '{rollback_id}' not found.",
+        )
+    return storage.get_rollback_audit(rollback_id)
+
+
+@router.get("/recommendations/{recommendation_id}/recovery-summary", response_model=RecoverySummaryResponse)
+def get_recommendation_recovery_summary(
+    recommendation_id: str,
+    storage: RecoveryStorage = Depends(get_recovery_storage),
+) -> RecoverySummaryResponse:
+    vers, _ = storage.list_verifications(recommendation_id=recommendation_id, limit=50)
+    rbks, _ = storage.list_rollbacks(recommendation_id=recommendation_id, limit=50)
+    return RecoverySummaryResponse(
+        recommendation_id=recommendation_id,
+        verifications=vers,
+        rollbacks=rbks,
+    )
+
+

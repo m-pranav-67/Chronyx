@@ -451,6 +451,199 @@ class TelemetryStorage:
             for r in rows
         ]
 
+    def query_metrics(
+        self,
+        service_id: Optional[str] = None,
+        metric_name: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        sort_order: str = "desc",
+        limit: Optional[int] = None,
+        offset: int = 0,
+    ) -> Tuple[List[MetricSample], bool]:
+        """Query metric samples with parameterized filters and pagination."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        clauses: List[str] = []
+        params: List[object] = []
+        if service_id:
+            clauses.append("service_id = ?")
+            params.append(service_id)
+        if metric_name:
+            clauses.append("metric_name = ?")
+            params.append(metric_name)
+        if start_time:
+            clauses.append("timestamp >= ?")
+            params.append(_to_iso(start_time))
+        if end_time:
+            clauses.append("timestamp <= ?")
+            params.append(_to_iso(end_time))
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        order_sql = "ASC" if sort_order.lower() == "asc" else "DESC"
+        params.extend([lim + 1, offset])
+
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM metric_samples {where_sql} ORDER BY timestamp {order_sql} LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > lim
+        items = [
+            MetricSample(
+                id=r["id"],
+                service_id=r["service_id"],
+                metric_name=r["metric_name"],
+                metric_value=r["metric_value"],
+                unit=r["unit"],
+                timestamp=_from_iso(r["timestamp"]),  # type: ignore[arg-type]
+                source=r["source"],
+                resource_attributes=json.loads(r["resource_attributes"]),
+                metric_attributes=json.loads(r["metric_attributes"]),
+            )
+            for r in rows[:lim]
+        ]
+        return items, has_more
+
+    def query_traces(
+        self,
+        service_id: Optional[str] = None,
+        trace_id: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        status: Optional[str] = None,
+        limit: Optional[int] = None,
+        offset: int = 0,
+    ) -> Tuple[List[TraceRecord], bool]:
+        """Query trace summaries with parameterized filters and pagination."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        clauses: List[str] = []
+        params: List[object] = []
+        if service_id:
+            clauses.append(
+                "trace_id IN (SELECT DISTINCT trace_id FROM spans WHERE service_id = ?)"
+            )
+            params.append(service_id)
+        if trace_id:
+            clauses.append("trace_id = ?")
+            params.append(trace_id)
+        if start_time:
+            clauses.append("start_time >= ?")
+            params.append(_to_iso(start_time))
+        if end_time:
+            clauses.append("end_time <= ?")
+            params.append(_to_iso(end_time))
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.extend([lim + 1, offset])
+
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM traces {where_sql} ORDER BY start_time DESC LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > lim
+        items = [
+            TraceRecord(
+                trace_id=r["trace_id"],
+                root_service_id=r["root_service_id"],
+                start_time=_from_iso(r["start_time"]),  # type: ignore[arg-type]
+                end_time=_from_iso(r["end_time"]),  # type: ignore[arg-type]
+                duration_ms=r["duration_ms"],
+                status=r["status"],
+                span_count=r["span_count"],
+            )
+            for r in rows[:lim]
+        ]
+        return items, has_more
+
+    def get_trace_by_id(self, trace_id: str) -> Optional[TraceRecord]:
+        """Retrieve a single TraceRecord by trace_id."""
+        with self._lock, self._connect() as conn:
+            r = conn.execute(
+                "SELECT * FROM traces WHERE trace_id = ?", (trace_id,)
+            ).fetchone()
+        if r is None:
+            return None
+        return TraceRecord(
+            trace_id=r["trace_id"],
+            root_service_id=r["root_service_id"],
+            start_time=_from_iso(r["start_time"]),  # type: ignore[arg-type]
+            end_time=_from_iso(r["end_time"]),  # type: ignore[arg-type]
+            duration_ms=r["duration_ms"],
+            status=r["status"],
+            span_count=r["span_count"],
+        )
+
+    def query_logs(
+        self,
+        service_id: Optional[str] = None,
+        severity: Optional[str] = None,
+        trace_id: Optional[str] = None,
+        span_id: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        search: Optional[str] = None,
+        sort_order: str = "desc",
+        limit: Optional[int] = None,
+        offset: int = 0,
+    ) -> Tuple[List[LogRecord], bool]:
+        """Query structured logs with parameterized filters and pagination."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        clauses: List[str] = []
+        params: List[object] = []
+        if service_id:
+            clauses.append("service_id = ?")
+            params.append(service_id)
+        if severity:
+            clauses.append("severity = ?")
+            params.append(severity)
+        if trace_id:
+            clauses.append("trace_id = ?")
+            params.append(trace_id)
+        if span_id:
+            clauses.append("span_id = ?")
+            params.append(span_id)
+        if start_time:
+            clauses.append("timestamp >= ?")
+            params.append(_to_iso(start_time))
+        if end_time:
+            clauses.append("timestamp <= ?")
+            params.append(_to_iso(end_time))
+        if search:
+            clauses.append("message LIKE ?")
+            params.append(f"%{search}%")
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        order_sql = "ASC" if sort_order.lower() == "asc" else "DESC"
+        params.extend([lim + 1, offset])
+
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM logs {where_sql} ORDER BY timestamp {order_sql} LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > lim
+        items = [
+            LogRecord(
+                id=r["id"],
+                service_id=r["service_id"],
+                timestamp=_from_iso(r["timestamp"]),  # type: ignore[arg-type]
+                severity=r["severity"],
+                message=r["message"],
+                trace_id=r["trace_id"],
+                span_id=r["span_id"],
+                attributes=json.loads(r["attributes"]),
+            )
+            for r in rows[:lim]
+        ]
+        return items, has_more
+
     def delete_expired_records(
         self, now: Optional[datetime] = None
     ) -> Dict[str, int]:
@@ -637,6 +830,199 @@ class TelemetryStorage:
             for r in rows
         ]
 
+    def query_metrics(
+        self,
+        service_id: Optional[str] = None,
+        metric_name: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        sort_order: str = "desc",
+        limit: Optional[int] = None,
+        offset: int = 0,
+    ) -> Tuple[List[MetricSample], bool]:
+        """Query metric samples with parameterized filters and pagination."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        clauses: List[str] = []
+        params: List[object] = []
+        if service_id:
+            clauses.append("service_id = ?")
+            params.append(service_id)
+        if metric_name:
+            clauses.append("metric_name = ?")
+            params.append(metric_name)
+        if start_time:
+            clauses.append("timestamp >= ?")
+            params.append(_to_iso(start_time))
+        if end_time:
+            clauses.append("timestamp <= ?")
+            params.append(_to_iso(end_time))
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        order_sql = "ASC" if sort_order.lower() == "asc" else "DESC"
+        params.extend([lim + 1, offset])
+
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM metric_samples {where_sql} ORDER BY timestamp {order_sql} LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > lim
+        items = [
+            MetricSample(
+                id=r["id"],
+                service_id=r["service_id"],
+                metric_name=r["metric_name"],
+                metric_value=r["metric_value"],
+                unit=r["unit"],
+                timestamp=_from_iso(r["timestamp"]),  # type: ignore[arg-type]
+                source=r["source"],
+                resource_attributes=json.loads(r["resource_attributes"]),
+                metric_attributes=json.loads(r["metric_attributes"]),
+            )
+            for r in rows[:lim]
+        ]
+        return items, has_more
+
+    def query_traces(
+        self,
+        service_id: Optional[str] = None,
+        trace_id: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        status: Optional[str] = None,
+        limit: Optional[int] = None,
+        offset: int = 0,
+    ) -> Tuple[List[TraceRecord], bool]:
+        """Query trace summaries with parameterized filters and pagination."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        clauses: List[str] = []
+        params: List[object] = []
+        if service_id:
+            clauses.append(
+                "trace_id IN (SELECT DISTINCT trace_id FROM spans WHERE service_id = ?)"
+            )
+            params.append(service_id)
+        if trace_id:
+            clauses.append("trace_id = ?")
+            params.append(trace_id)
+        if start_time:
+            clauses.append("start_time >= ?")
+            params.append(_to_iso(start_time))
+        if end_time:
+            clauses.append("end_time <= ?")
+            params.append(_to_iso(end_time))
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.extend([lim + 1, offset])
+
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM traces {where_sql} ORDER BY start_time DESC LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > lim
+        items = [
+            TraceRecord(
+                trace_id=r["trace_id"],
+                root_service_id=r["root_service_id"],
+                start_time=_from_iso(r["start_time"]),  # type: ignore[arg-type]
+                end_time=_from_iso(r["end_time"]),  # type: ignore[arg-type]
+                duration_ms=r["duration_ms"],
+                status=r["status"],
+                span_count=r["span_count"],
+            )
+            for r in rows[:lim]
+        ]
+        return items, has_more
+
+    def get_trace_by_id(self, trace_id: str) -> Optional[TraceRecord]:
+        """Retrieve a single TraceRecord by trace_id."""
+        with self._lock, self._connect() as conn:
+            r = conn.execute(
+                "SELECT * FROM traces WHERE trace_id = ?", (trace_id,)
+            ).fetchone()
+        if r is None:
+            return None
+        return TraceRecord(
+            trace_id=r["trace_id"],
+            root_service_id=r["root_service_id"],
+            start_time=_from_iso(r["start_time"]),  # type: ignore[arg-type]
+            end_time=_from_iso(r["end_time"]),  # type: ignore[arg-type]
+            duration_ms=r["duration_ms"],
+            status=r["status"],
+            span_count=r["span_count"],
+        )
+
+    def query_logs(
+        self,
+        service_id: Optional[str] = None,
+        severity: Optional[str] = None,
+        trace_id: Optional[str] = None,
+        span_id: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        search: Optional[str] = None,
+        sort_order: str = "desc",
+        limit: Optional[int] = None,
+        offset: int = 0,
+    ) -> Tuple[List[LogRecord], bool]:
+        """Query structured logs with parameterized filters and pagination."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        clauses: List[str] = []
+        params: List[object] = []
+        if service_id:
+            clauses.append("service_id = ?")
+            params.append(service_id)
+        if severity:
+            clauses.append("severity = ?")
+            params.append(severity)
+        if trace_id:
+            clauses.append("trace_id = ?")
+            params.append(trace_id)
+        if span_id:
+            clauses.append("span_id = ?")
+            params.append(span_id)
+        if start_time:
+            clauses.append("timestamp >= ?")
+            params.append(_to_iso(start_time))
+        if end_time:
+            clauses.append("timestamp <= ?")
+            params.append(_to_iso(end_time))
+        if search:
+            clauses.append("message LIKE ?")
+            params.append(f"%{search}%")
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        order_sql = "ASC" if sort_order.lower() == "asc" else "DESC"
+        params.extend([lim + 1, offset])
+
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM logs {where_sql} ORDER BY timestamp {order_sql} LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > lim
+        items = [
+            LogRecord(
+                id=r["id"],
+                service_id=r["service_id"],
+                timestamp=_from_iso(r["timestamp"]),  # type: ignore[arg-type]
+                severity=r["severity"],
+                message=r["message"],
+                trace_id=r["trace_id"],
+                span_id=r["span_id"],
+                attributes=json.loads(r["attributes"]),
+            )
+            for r in rows[:lim]
+        ]
+        return items, has_more
+
     def span_exists(self, trace_id: str, span_id: str) -> bool:
         """Check whether a span with (trace_id, span_id) already exists."""
         with self._lock, self._connect() as conn:
@@ -805,6 +1191,199 @@ class TelemetryStorage:
             )
             for r in rows
         ]
+
+    def query_metrics(
+        self,
+        service_id: Optional[str] = None,
+        metric_name: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        sort_order: str = "desc",
+        limit: Optional[int] = None,
+        offset: int = 0,
+    ) -> Tuple[List[MetricSample], bool]:
+        """Query metric samples with parameterized filters and pagination."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        clauses: List[str] = []
+        params: List[object] = []
+        if service_id:
+            clauses.append("service_id = ?")
+            params.append(service_id)
+        if metric_name:
+            clauses.append("metric_name = ?")
+            params.append(metric_name)
+        if start_time:
+            clauses.append("timestamp >= ?")
+            params.append(_to_iso(start_time))
+        if end_time:
+            clauses.append("timestamp <= ?")
+            params.append(_to_iso(end_time))
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        order_sql = "ASC" if sort_order.lower() == "asc" else "DESC"
+        params.extend([lim + 1, offset])
+
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM metric_samples {where_sql} ORDER BY timestamp {order_sql} LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > lim
+        items = [
+            MetricSample(
+                id=r["id"],
+                service_id=r["service_id"],
+                metric_name=r["metric_name"],
+                metric_value=r["metric_value"],
+                unit=r["unit"],
+                timestamp=_from_iso(r["timestamp"]),  # type: ignore[arg-type]
+                source=r["source"],
+                resource_attributes=json.loads(r["resource_attributes"]),
+                metric_attributes=json.loads(r["metric_attributes"]),
+            )
+            for r in rows[:lim]
+        ]
+        return items, has_more
+
+    def query_traces(
+        self,
+        service_id: Optional[str] = None,
+        trace_id: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        status: Optional[str] = None,
+        limit: Optional[int] = None,
+        offset: int = 0,
+    ) -> Tuple[List[TraceRecord], bool]:
+        """Query trace summaries with parameterized filters and pagination."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        clauses: List[str] = []
+        params: List[object] = []
+        if service_id:
+            clauses.append(
+                "trace_id IN (SELECT DISTINCT trace_id FROM spans WHERE service_id = ?)"
+            )
+            params.append(service_id)
+        if trace_id:
+            clauses.append("trace_id = ?")
+            params.append(trace_id)
+        if start_time:
+            clauses.append("start_time >= ?")
+            params.append(_to_iso(start_time))
+        if end_time:
+            clauses.append("end_time <= ?")
+            params.append(_to_iso(end_time))
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.extend([lim + 1, offset])
+
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM traces {where_sql} ORDER BY start_time DESC LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > lim
+        items = [
+            TraceRecord(
+                trace_id=r["trace_id"],
+                root_service_id=r["root_service_id"],
+                start_time=_from_iso(r["start_time"]),  # type: ignore[arg-type]
+                end_time=_from_iso(r["end_time"]),  # type: ignore[arg-type]
+                duration_ms=r["duration_ms"],
+                status=r["status"],
+                span_count=r["span_count"],
+            )
+            for r in rows[:lim]
+        ]
+        return items, has_more
+
+    def get_trace_by_id(self, trace_id: str) -> Optional[TraceRecord]:
+        """Retrieve a single TraceRecord by trace_id."""
+        with self._lock, self._connect() as conn:
+            r = conn.execute(
+                "SELECT * FROM traces WHERE trace_id = ?", (trace_id,)
+            ).fetchone()
+        if r is None:
+            return None
+        return TraceRecord(
+            trace_id=r["trace_id"],
+            root_service_id=r["root_service_id"],
+            start_time=_from_iso(r["start_time"]),  # type: ignore[arg-type]
+            end_time=_from_iso(r["end_time"]),  # type: ignore[arg-type]
+            duration_ms=r["duration_ms"],
+            status=r["status"],
+            span_count=r["span_count"],
+        )
+
+    def query_logs(
+        self,
+        service_id: Optional[str] = None,
+        severity: Optional[str] = None,
+        trace_id: Optional[str] = None,
+        span_id: Optional[str] = None,
+        start_time: Optional[datetime] = None,
+        end_time: Optional[datetime] = None,
+        search: Optional[str] = None,
+        sort_order: str = "desc",
+        limit: Optional[int] = None,
+        offset: int = 0,
+    ) -> Tuple[List[LogRecord], bool]:
+        """Query structured logs with parameterized filters and pagination."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        clauses: List[str] = []
+        params: List[object] = []
+        if service_id:
+            clauses.append("service_id = ?")
+            params.append(service_id)
+        if severity:
+            clauses.append("severity = ?")
+            params.append(severity)
+        if trace_id:
+            clauses.append("trace_id = ?")
+            params.append(trace_id)
+        if span_id:
+            clauses.append("span_id = ?")
+            params.append(span_id)
+        if start_time:
+            clauses.append("timestamp >= ?")
+            params.append(_to_iso(start_time))
+        if end_time:
+            clauses.append("timestamp <= ?")
+            params.append(_to_iso(end_time))
+        if search:
+            clauses.append("message LIKE ?")
+            params.append(f"%{search}%")
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        order_sql = "ASC" if sort_order.lower() == "asc" else "DESC"
+        params.extend([lim + 1, offset])
+
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM logs {where_sql} ORDER BY timestamp {order_sql} LIMIT ? OFFSET ?",
+                params,
+            ).fetchall()
+
+        has_more = len(rows) > lim
+        items = [
+            LogRecord(
+                id=r["id"],
+                service_id=r["service_id"],
+                timestamp=_from_iso(r["timestamp"]),  # type: ignore[arg-type]
+                severity=r["severity"],
+                message=r["message"],
+                trace_id=r["trace_id"],
+                span_id=r["span_id"],
+                attributes=json.loads(r["attributes"]),
+            )
+            for r in rows[:lim]
+        ]
+        return items, has_more
 
 
 @lru_cache

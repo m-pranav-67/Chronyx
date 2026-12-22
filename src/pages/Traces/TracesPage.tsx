@@ -1,153 +1,169 @@
-import React, { useState } from 'react';
-import { Activity, Search, ChevronDown, ChevronRight, Layers, Terminal } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Activity, RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import {
+  chronyxApi,
+  type LogRecord,
+  type TraceDetailResponse,
+  type TraceRecord,
+} from '../../services/apiClient';
 
 export const TracesPage: React.FC = () => {
-  const [traceIdQuery, setTraceIdQuery] = useState('');
-  const [projectFilter, setProjectFilter] = useState('all');
-  const [timeRange, setTimeRange] = useState('24h');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [hierarchyExpanded, setHierarchyExpanded] = useState(true);
-  const [stackExpanded, setStackExpanded] = useState(true);
+  const [traces, setTraces] = useState<TraceRecord[]>([]);
+  const [selectedTrace, setSelectedTrace] = useState<TraceDetailResponse | null>(null);
+  const [traceLogs, setTraceLogs] = useState<LogRecord[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadTraces = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const resp = await chronyxApi.getTraces({ limit: 50 });
+      setTraces(resp.items);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load traces');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTraces();
+  }, [loadTraces]);
+
+  const handleSelectTrace = async (traceId: string) => {
+    setError(null);
+    try {
+      const [detail, logsResp] = await Promise.all([
+        chronyxApi.getTraceDetail(traceId),
+        chronyxApi.getTraceLogs(traceId),
+      ]);
+      setSelectedTrace(detail);
+      setTraceLogs(logsResp.items);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load trace details');
+    }
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Execution Trace Explorer"
-        description="Inspect execution timelines, function-call hierarchies, and runtime stack traces."
-        badge="No Trace Source Connected"
+        title="Distributed Trace Explorer"
+        description="Inspect persisted distributed traces, span hierarchies, and correlated logs."
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadTraces()}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#263449] bg-[#151F2D] px-3 py-2 text-xs font-medium text-white hover:border-[#168BFF]/50 disabled:opacity-50"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </button>
+        }
       />
 
-      {/* Filter Bar */}
-      <div className="grid gap-3 rounded-xl border border-[#263449] bg-[#101722] p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#91A0B5]" />
-          <input
-            type="text"
-            value={traceIdQuery}
-            onChange={(e) => setTraceIdQuery(e.target.value)}
-            placeholder="Search by Trace ID..."
-            className="w-full rounded-lg border border-[#263449] bg-[#080B12] py-2 pl-9 pr-3 text-xs font-mono text-white placeholder-[#91A0B5]/70 focus:border-[#168BFF] focus:outline-none"
-          />
+      {error && (
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+          {error}
         </div>
+      )}
 
-        <select
-          value={projectFilter}
-          onChange={(e) => setProjectFilter(e.target.value)}
-          aria-label="Project filter"
-          className="rounded-lg border border-[#263449] bg-[#080B12] px-3 py-2 text-xs text-white focus:border-[#168BFF] focus:outline-none"
-        >
-          <option value="all">All Projects (None Connected)</option>
-        </select>
-
-        <select
-          value={timeRange}
-          onChange={(e) => setTimeRange(e.target.value)}
-          aria-label="Time range"
-          className="rounded-lg border border-[#263449] bg-[#080B12] px-3 py-2 text-xs text-white focus:border-[#168BFF] focus:outline-none"
-        >
-          <option value="1h">Last 1 Hour</option>
-          <option value="24h">Last 24 Hours</option>
-          <option value="7d">Last 7 Days</option>
-          <option value="30d">Last 30 Days</option>
-        </select>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Execution status filter"
-          className="rounded-lg border-[#263449] bg-[#080B12] px-3 py-2 text-xs text-white focus:border-[#168BFF] focus:outline-none"
-        >
-          <option value="all">All Execution Statuses</option>
-          <option value="ok">OK</option>
-          <option value="error">Error</option>
-          <option value="timeout">Timeout</option>
-        </select>
-      </div>
-
-      {/* Main Split Layout */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Trace Listing Area */}
-        <div className="rounded-xl border border-[#263449] bg-[#101722] p-5 lg:col-span-4">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Trace Listing</h2>
-            <StatusBadge label="0 Traces" />
-          </div>
-          <EmptyState
-            compact
-            icon={Activity}
-            title="No execution traces available."
-            description="Traces will appear here once an instrumented project or telemetry collector is connected."
-          />
-        </div>
-
-        {/* Execution Timeline & Details */}
-        <div className="space-y-4 lg:col-span-8">
-          {/* Timeline Canvas */}
-          <div className="rounded-xl border border-[#263449] bg-[#101722] p-5">
-            <h2 className="mb-3 text-sm font-semibold text-white">Execution Timeline Canvas</h2>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-xl border border-[#263449] bg-[#101722] p-5">
+          <h2 className="mb-3 text-sm font-semibold text-white">Traces ({traces.length})</h2>
+          {isLoading ? (
+            <p className="text-xs text-[#91A0B5]">Loading traces...</p>
+          ) : traces.length === 0 ? (
             <EmptyState
-              compact
               icon={Activity}
-              title="Timeline canvas is empty."
-              description="Select a trace to visualize span durations, async boundaries, and failure points."
+              title="No traces recorded"
+              description="Submit spans to POST /api/v1/telemetry/traces to inspect distributed traces."
             />
-          </div>
+          ) : (
+            <div className="space-y-2 max-h-[480px] overflow-y-auto">
+              {traces.map((t) => (
+                <button
+                  key={t.trace_id}
+                  type="button"
+                  onClick={() => void handleSelectTrace(t.trace_id)}
+                  className="flex w-full items-center justify-between rounded-lg border border-[#263449] bg-[#151F2D] px-3.5 py-2.5 text-left text-xs hover:border-[#168BFF]/50"
+                >
+                  <div>
+                    <p className="font-mono font-medium text-white">{t.trace_id}</p>
+                    <p className="text-[11px] text-[#91A0B5]">
+                      Root: {t.root_service_id ?? 'Unknown'} | Spans: {t.span_count} | {t.duration_ms.toFixed(1)} ms
+                    </p>
+                  </div>
+                  <StatusBadge
+                    label={t.status}
+                    variant={t.status === 'ERROR' ? 'warning' : 'neutral'}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
 
-          {/* Function-Call Hierarchy */}
-          <div className="rounded-xl border border-[#263449] bg-[#101722]">
-            <button
-              type="button"
-              onClick={() => setHierarchyExpanded((v) => !v)}
-              className="flex w-full items-center justify-between px-5 py-3.5 text-left"
-            >
-              <div className="flex items-center gap-2">
-                <Layers className="h-4 w-4 text-[#168BFF]" />
-                <span className="text-sm font-semibold text-white">Function-Call Hierarchy</span>
-              </div>
-              {hierarchyExpanded ? (
-                <ChevronDown className="h-4 w-4 text-[#91A0B5]" />
-              ) : (
-                <ChevronRight className="h-4 w-4 text-[#91A0B5]" />
-              )}
-            </button>
-            {hierarchyExpanded && (
-              <div className="border-t border-[#263449] p-5">
-                <p className="text-xs text-[#91A0B5]">
-                  No call hierarchy loaded. Select an execution trace to inspect nested frames.
+        <section className="rounded-xl border border-[#263449] bg-[#101722] p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-white">Trace Detail & Correlated Logs</h2>
+          {!selectedTrace ? (
+            <p className="text-xs text-[#91A0B5]">Select a trace to inspect its spans and correlated logs.</p>
+          ) : (
+            <>
+              <div className="rounded-lg border border-[#263449] bg-[#151F2D] p-3 text-xs text-[#91A0B5]">
+                <p className="font-mono text-white">{selectedTrace.trace.trace_id}</p>
+                <p>
+                  Duration: {selectedTrace.trace.duration_ms.toFixed(1)} ms | Spans:{' '}
+                  {selectedTrace.spans.length} | Failed: {selectedTrace.failed_span_count}
                 </p>
               </div>
-            )}
-          </div>
-
-          {/* Stack Trace Viewer */}
-          <div className="rounded-xl border border-[#263449] bg-[#101722]">
-            <button
-              type="button"
-              onClick={() => setStackExpanded((v) => !v)}
-              className="flex w-full items-center justify-between px-5 py-3.5 text-left"
-            >
-              <div className="flex items-center gap-2">
-                <Terminal className="h-4 w-4 text-[#168BFF]" />
-                <span className="text-sm font-semibold text-white">Stack Trace & Related Evidence</span>
+              <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                {selectedTrace.spans.map((sp) => (
+                  <div
+                    key={sp.span_id}
+                    className="rounded-md border border-[#263449] bg-[#151F2D] px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-white">
+                        {sp.service_id}: {sp.operation_name}
+                      </span>
+                      <span className="font-mono text-[11px] text-[#91A0B5]">
+                        {sp.duration_ms.toFixed(1)} ms ({sp.status})
+                      </span>
+                    </div>
+                    <p className="font-mono text-[10px] text-[#91A0B5]">
+                      span={sp.span_id} parent={sp.parent_span_id ?? 'root'}
+                    </p>
+                  </div>
+                ))}
               </div>
-              {stackExpanded ? (
-                <ChevronDown className="h-4 w-4 text-[#91A0B5]" />
-              ) : (
-                <ChevronRight className="h-4 w-4 text-[#91A0B5]" />
-              )}
-            </button>
-            {stackExpanded && (
-              <div className="border-t border-[#263449] p-5">
-                <p className="text-xs text-[#91A0B5]">
-                  No stack trace or linked evidence available.
-                </p>
+              <div>
+                <h3 className="mb-2 text-xs font-semibold text-white">
+                  Correlated Logs ({traceLogs.length})
+                </h3>
+                {traceLogs.length === 0 ? (
+                  <p className="text-xs text-[#91A0B5]">No logs associated with this trace.</p>
+                ) : (
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                    {traceLogs.map((lg) => (
+                      <div
+                        key={lg.id}
+                        className="rounded-md border border-[#263449] bg-[#0B111A] px-3 py-2 text-xs"
+                      >
+                        <span className="font-mono text-[10px] text-[#168BFF]">[{lg.severity}]</span>{' '}
+                        <span className="text-white">{lg.message}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </div>
+            </>
+          )}
+        </section>
       </div>
     </div>
   );

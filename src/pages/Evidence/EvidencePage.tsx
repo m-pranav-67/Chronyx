@@ -1,230 +1,175 @@
-import React, { useRef, useState } from 'react';
-import { Archive, Search, Upload, FileText, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ShieldCheck, RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { useToast } from '../../hooks/useToast';
-import type { EvidenceCategory, EvidenceItem } from '../../types/chronyx';
-
-const EVIDENCE_CATEGORIES: Array<'All' | EvidenceCategory> = [
-  'All',
-  'Runtime Logs',
-  'Stack Traces',
-  'Error Messages',
-  'Execution Snapshots',
-  'Test Results',
-  'Dependency Information',
-  'Code References',
-  'System Events',
-];
+import {
+  chronyxApi,
+  type RuntimeDependencyRecord,
+  type RuntimeHealthEvaluation,
+} from '../../services/apiClient';
 
 export const EvidencePage: React.FC = () => {
-  const { addToast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [items, setItems] = useState<EvidenceItem[]>([]);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<'All' | EvidenceCategory>('All');
-  const [selectedItem, setSelectedItem] = useState<EvidenceItem | null>(null);
-  const [dragActive, setDragActive] = useState(false);
+  const [healthList, setHealthList] = useState<RuntimeHealthEvaluation[]>([]);
+  const [deps, setDeps] = useState<RuntimeDependencyRecord[]>([]);
+  const [selectedHealth, setSelectedHealth] = useState<RuntimeHealthEvaluation | null>(null);
+  const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleFiles = (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
-    const selectedCategory: EvidenceCategory =
-      category === 'All' ? 'Runtime Logs' : category;
+  const loadData = useCallback(async () => {
+    setError(null);
+    try {
+      const [h, d] = await Promise.all([
+        chronyxApi.getRuntimeHealth(),
+        chronyxApi.getRuntimeDependencies(),
+      ]);
+      setHealthList(h);
+      setDeps(d);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load runtime evidence');
+    }
+  }, []);
 
-    const newItems: EvidenceItem[] = Array.from(fileList).map((file) => ({
-      id: `local-ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      name: file.name,
-      category: selectedCategory,
-      sizeBytes: file.size,
-      mimeType: file.type || 'application/octet-stream',
-      uploadedAt: new Date().toISOString(),
-      source: 'local-selection',
-    }));
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
-    setItems((prev) => [...newItems, ...prev]);
-    addToast({
-      title: `${newItems.length} local file(s) selected`,
-      description:
-        'Files are displayed in the local UI only. Backend storage and analysis are not yet connected.',
-      variant: 'info',
-    });
+  const handleEvaluate = async () => {
+    setIsEvaluating(true);
+    setError(null);
+    try {
+      const updated = await chronyxApi.evaluateRuntimeHealth();
+      setHealthList(updated);
+      if (selectedHealth) {
+        const match = updated.find((u) => u.service_id === selectedHealth.service_id);
+        setSelectedHealth(match ?? null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Health evaluation failed');
+    } finally {
+      setIsEvaluating(false);
+    }
   };
-
-  const filtered = items.filter((item) => {
-    const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase());
-    const matchesCat = category === 'All' || item.category === category;
-    return matchesSearch && matchesCat;
-  });
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Evidence Vault"
-        description="Organize runtime logs, stack traces, execution snapshots, and verification artefacts."
+        title="Operational Evidence & Runtime Health"
+        description="Evidence-backed runtime health evaluations and observed vs. declared dependencies."
         actions={
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#24D2E9] px-3.5 py-2 text-xs font-semibold text-[#121D20] hover:bg-[#1EC0D6] transition-colors"
+            onClick={() => void handleEvaluate()}
+            disabled={isEvaluating}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0866D9] disabled:opacity-50"
           >
-            <Upload className="h-3.5 w-3.5" />
-            Select Local Evidence
+            <RefreshCw className={`h-3.5 w-3.5 ${isEvaluating ? 'animate-spin' : ''}`} />
+            {isEvaluating ? 'Evaluating...' : 'Evaluate Health'}
           </button>
         }
       />
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        className="hidden"
-        onChange={(e) => handleFiles(e.target.files)}
-      />
-
-      {/* Upload Dropzone */}
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragActive(true);
-        }}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragActive(false);
-          handleFiles(e.dataTransfer.files);
-        }}
-        className={`rounded-xl border border-dashed p-6 text-center transition-colors ${
-          dragActive
-            ? 'border-[#24D2E9] bg-[#E9F9FB]'
-            : 'border-[#DCE7E9] bg-white'
-        }`}
-      >
-        <Upload className="mx-auto h-6 w-6 text-[#3C5BE7]" />
-        <p className="mt-2 text-xs font-medium text-[#121D20]">
-          Drag and drop local evidence files here, or{' '}
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="text-[#3C5BE7] hover:underline"
-          >
-            browse files
-          </button>
-        </p>
-        <p className="mt-1 text-[11px] text-[#64757A]">
-          Selected files are held in local browser memory only; no backend upload or processing is
-          performed.
-        </p>
-      </div>
-
-      {/* Search & Category Filters */}
-      <div className="space-y-3">
-        <div className="relative max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64757A]" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search evidence by filename..."
-            className="w-full rounded-lg border border-[#DCE7E9] bg-white py-2 pl-9 pr-3 text-xs text-[#121D20] placeholder-[#64757A]/70 focus:border-[#24D2E9] focus:outline-none"
-          />
+      {error && (
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+          {error}
         </div>
+      )}
 
-        <div className="flex flex-wrap gap-2">
-          {EVIDENCE_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                category === cat
-                  ? 'border-[#24D2E9] bg-[#E9F9FB] text-[#121D20]'
-                  : 'border-[#DCE7E9] bg-white text-[#64757A] hover:text-[#121D20]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Evidence Table or Empty State */}
-      {filtered.length === 0 ? (
-        <EmptyState
-          icon={Archive}
-          title="Evidence will appear here once added."
-          description="Select local files above or connect a backend evidence collector to populate the vault."
-        />
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#263449] bg-[#101722]">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#263449] bg-[#151F2D] text-[#91A0B5]">
-              <tr>
-                <th className="px-4 py-3 font-medium">File Name</th>
-                <th className="px-4 py-3 font-medium">Category</th>
-                <th className="px-4 py-3 font-medium">Size</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#263449]">
-              {filtered.map((item) => (
-                <tr
-                  key={item.id}
-                  onClick={() => setSelectedItem(item)}
-                  className="cursor-pointer hover:bg-[#151F2D]/60 transition-colors"
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-xl border border-[#263449] bg-[#101722] p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-white">Runtime Health ({healthList.length})</h2>
+          {healthList.length === 0 ? (
+            <EmptyState
+              icon={ShieldCheck}
+              title="No services evaluated"
+              description="Load a service inventory and click Evaluate Health."
+            />
+          ) : (
+            <div className="space-y-2">
+              {healthList.map((h) => (
+                <button
+                  key={h.service_id}
+                  type="button"
+                  onClick={() => setSelectedHealth(h)}
+                  className="flex w-full items-center justify-between rounded-lg border border-[#263449] bg-[#151F2D] px-3.5 py-2.5 text-left text-xs hover:border-[#168BFF]/50"
                 >
-                  <td className="px-4 py-3 font-medium text-white flex items-center gap-2">
-                    <FileText className="h-3.5 w-3.5 text-[#168BFF]" />
-                    {item.name}
-                  </td>
-                  <td className="px-4 py-3 text-[#91A0B5]">{item.category}</td>
-                  <td className="px-4 py-3 font-mono text-[#91A0B5]">
-                    {(item.sizeBytes / 1024).toFixed(1)} KB
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge label="Local Selection Only" variant="neutral" />
-                  </td>
-                </tr>
+                  <div>
+                    <p className="font-mono font-medium text-white">{h.service_id}</p>
+                    <p className="text-[11px] text-[#91A0B5]">{h.reason}</p>
+                  </div>
+                  <StatusBadge
+                    label={h.status}
+                    variant={
+                      h.status === 'HEALTHY'
+                        ? 'azure'
+                        : h.status === 'DEGRADED' || h.status === 'UNAVAILABLE'
+                          ? 'warning'
+                          : 'neutral'
+                    }
+                  />
+                </button>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </div>
+          )}
 
-      {/* Detail Drawer */}
-      {selectedItem && (
-        <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md border-l border-[#263449] bg-[#101722] p-6 shadow-2xl">
-          <div className="flex items-center justify-between border-b border-[#263449] pb-4">
-            <h2 className="text-sm font-semibold text-white">Evidence Metadata</h2>
-            <button
-              type="button"
-              onClick={() => setSelectedItem(null)}
-              className="rounded-lg p-1 text-[#91A0B5] hover:bg-[#151F2D] hover:text-white"
-              aria-label="Close drawer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <dl className="mt-4 space-y-3 text-xs">
-            <div>
-              <dt className="text-[#91A0B5]">Name</dt>
-              <dd className="mt-0.5 font-medium text-white">{selectedItem.name}</dd>
+          {selectedHealth && (
+            <div className="rounded-lg border border-[#263449] bg-[#0B111A] p-3 text-xs space-y-1.5">
+              <p className="font-semibold text-white">
+                Evidence for {selectedHealth.service_id} ({selectedHealth.evidence_count} items)
+              </p>
+              {selectedHealth.evidence.length === 0 ? (
+                <p className="text-[#91A0B5]">No telemetry evidence recorded.</p>
+              ) : (
+                selectedHealth.evidence.map((ev, idx) => (
+                  <div key={idx} className="border-t border-[#263449] pt-1.5 text-[#91A0B5]">
+                    <span className="font-mono text-white">{ev.source}</span>: {ev.observed_value}{' '}
+                    (threshold: {ev.threshold ?? 'N/A'}) — {ev.explanation}
+                  </div>
+                ))
+              )}
             </div>
-            <div>
-              <dt className="text-[#91A0B5]">Category</dt>
-              <dd className="mt-0.5 text-white">{selectedItem.category}</dd>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-[#263449] bg-[#101722] p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-white">
+            Runtime Dependencies ({deps.length})
+          </h2>
+          {deps.length === 0 ? (
+            <p className="text-xs text-[#91A0B5]">
+              No declared or observed dependencies recorded yet.
+            </p>
+          ) : (
+            <div className="space-y-2 max-h-[460px] overflow-y-auto">
+              {deps.map((d, idx) => (
+                <div
+                  key={`${d.source_service_id}-${d.target_service_id}-${idx}`}
+                  className="rounded-lg border border-[#263449] bg-[#151F2D] px-3.5 py-2.5 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-white">
+                      {d.source_service_id} → {d.target_service_id}
+                    </span>
+                    <StatusBadge
+                      label={d.classification}
+                      variant={
+                        d.classification === 'OBSERVED'
+                          ? 'azure'
+                          : d.classification === 'UNVERIFIED'
+                            ? 'warning'
+                            : 'neutral'
+                      }
+                    />
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#91A0B5]">
+                    {d.evidence_summary} (observations: {d.observation_count})
+                  </p>
+                </div>
+              ))}
             </div>
-            <div>
-              <dt className="text-[#91A0B5]">MIME Type</dt>
-              <dd className="mt-0.5 font-mono text-white">{selectedItem.mimeType}</dd>
-            </div>
-            <div>
-              <dt className="text-[#91A0B5]">Size</dt>
-              <dd className="mt-0.5 font-mono text-white">{selectedItem.sizeBytes} bytes</dd>
-            </div>
-          </dl>
-        </div>
-      )}
+          )}
+        </section>
+      </div>
     </div>
   );
 };

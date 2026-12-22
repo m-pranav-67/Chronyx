@@ -9,6 +9,7 @@ from threading import Lock
 from typing import Dict, List, Optional, Tuple
 
 from app.core.config import get_settings
+from app.telemetry.evidence import HealthEvidenceItem, RuntimeDependencyRecord, RuntimeHealthEvaluation
 from app.telemetry.models import (
     LogRecord,
     MetricSample,
@@ -131,6 +132,37 @@ class TelemetryStorage:
                     observation_source TEXT,
                     evidence_summary TEXT
                 );
+
+                CREATE TABLE IF NOT EXISTS runtime_health_evaluations (
+                    service_id TEXT PRIMARY KEY,
+                    status TEXT NOT NULL,
+                    evaluated_at TEXT NOT NULL,
+                    last_observed_at TEXT,
+                    evidence_count INTEGER NOT NULL,
+                    reason TEXT NOT NULL,
+                    evidence_json TEXT NOT NULL,
+                    staleness_seconds REAL,
+                    evaluation_version TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS runtime_dependencies (
+                    source_service_id TEXT NOT NULL,
+                    target_service_id TEXT NOT NULL,
+                    relationship_type TEXT NOT NULL,
+                    evidence_type TEXT NOT NULL,
+                    classification TEXT NOT NULL,
+                    first_observed_at TEXT,
+                    last_observed_at TEXT,
+                    observation_count INTEGER NOT NULL,
+                    trace_ids_json TEXT NOT NULL,
+                    span_ids_json TEXT NOT NULL,
+                    evidence_summary TEXT NOT NULL,
+                    PRIMARY KEY (source_service_id, target_service_id, classification)
+                );
+                CREATE INDEX IF NOT EXISTS idx_runtime_deps_source
+                    ON runtime_dependencies (source_service_id);
+                CREATE INDEX IF NOT EXISTS idx_runtime_deps_target
+                    ON runtime_dependencies (target_service_id);
                 """
             )
 
@@ -445,6 +477,166 @@ class TelemetryStorage:
             ).fetchone()
         return row is not None
 
+    def get_metrics_in_window(
+        self, service_id: str, start_time: datetime, end_time: datetime, limit: Optional[int] = None
+    ) -> List[MetricSample]:
+        """Retrieve bounded metric samples for a service within a UTC time window."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM metric_samples
+                WHERE service_id = ? AND timestamp >= ? AND timestamp <= ?
+                ORDER BY timestamp DESC
+                LIMIT ?
+                """,
+                (service_id, _to_iso(start_time), _to_iso(end_time), lim),
+            ).fetchall()
+        return [
+            MetricSample(
+                id=r["id"],
+                service_id=r["service_id"],
+                metric_name=r["metric_name"],
+                metric_value=r["metric_value"],
+                unit=r["unit"],
+                timestamp=_from_iso(r["timestamp"]),  # type: ignore[arg-type]
+                source=r["source"],
+                resource_attributes=json.loads(r["resource_attributes"]),
+                metric_attributes=json.loads(r["metric_attributes"]),
+            )
+            for r in rows
+        ]
+
+    def get_recent_spans(self, limit: Optional[int] = None) -> List[SpanRecord]:
+        """Retrieve recent spans bounded by limit."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM spans
+                ORDER BY start_time DESC
+                LIMIT ?
+                """,
+                (lim,),
+            ).fetchall()
+        return [
+            SpanRecord(
+                trace_id=r["trace_id"],
+                span_id=r["span_id"],
+                parent_span_id=r["parent_span_id"],
+                service_id=r["service_id"],
+                operation_name=r["operation_name"],
+                start_time=_from_iso(r["start_time"]),  # type: ignore[arg-type]
+                end_time=_from_iso(r["end_time"]),  # type: ignore[arg-type]
+                duration_ms=r["duration_ms"],
+                status=r["status"],
+                span_kind=r["span_kind"],
+                attributes=json.loads(r["attributes"]),
+            )
+            for r in rows
+        ]
+
+    def store_runtime_health(self, evaluation: RuntimeHealthEvaluation) -> None:
+        """Persist or update a service's runtime health evaluation."""
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO runtime_health_evaluations (
+                    service_id, status, evaluated_at, last_observed_at,
+                    evidence_count, reason, evidence_json, staleness_seconds, evaluation_version
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    evaluation.service_id,
+                    evaluation.status,
+                    _to_iso(evaluation.evaluated_at),
+                    _to_iso(evaluation.last_observed_at),
+                    evaluation.evidence_count,
+                    evaluation.reason,
+                    json.dumps([e.model_dump(mode="json") for e in evaluation.evidence]),
+                    evaluation.staleness_seconds,
+                    evaluation.evaluation_version,
+                ),
+            )
+
+    def get_runtime_health(self, service_id: str) -> Optional[RuntimeHealthEvaluation]:
+        """Retrieve the latest persisted runtime health evaluation for a service."""
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM runtime_health_evaluations WHERE service_id = ?",
+                (service_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return RuntimeHealthEvaluation(
+            service_id=row["service_id"],
+            status=row["status"],
+            evaluated_at=_from_iso(row["evaluated_at"]),  # type: ignore[arg-type]
+            last_observed_at=_from_iso(row["last_observed_at"]),
+            evidence_count=row["evidence_count"],
+            reason=row["reason"],
+            evidence=[HealthEvidenceItem.model_validate(item) for item in json.loads(row["evidence_json"])],
+            staleness_seconds=row["staleness_seconds"],
+            evaluation_version=row["evaluation_version"],
+        )
+
+    def store_runtime_dependencies(self, deps: List[RuntimeDependencyRecord]) -> None:
+        """Persist runtime dependency records."""
+        if not deps:
+            return
+        rows = [
+            (
+                d.source_service_id,
+                d.target_service_id,
+                d.relationship_type,
+                d.evidence_type,
+                d.classification,
+                _to_iso(d.first_observed_at),
+                _to_iso(d.last_observed_at),
+                d.observation_count,
+                json.dumps(d.trace_ids),
+                json.dumps(d.span_ids),
+                d.evidence_summary,
+            )
+            for d in deps
+        ]
+        with self._lock, self._connect() as conn:
+            conn.executemany(
+                """
+                INSERT OR REPLACE INTO runtime_dependencies (
+                    source_service_id, target_service_id, relationship_type,
+                    evidence_type, classification, first_observed_at, last_observed_at,
+                    observation_count, trace_ids_json, span_ids_json, evidence_summary
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+
+    def get_runtime_dependencies(self, limit: Optional[int] = None) -> List[RuntimeDependencyRecord]:
+        """Retrieve bounded persisted runtime dependency records."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM runtime_dependencies LIMIT ?",
+                (lim,),
+            ).fetchall()
+        return [
+            RuntimeDependencyRecord(
+                source_service_id=r["source_service_id"],
+                target_service_id=r["target_service_id"],
+                relationship_type=r["relationship_type"],
+                evidence_type=r["evidence_type"],
+                classification=r["classification"],
+                first_observed_at=_from_iso(r["first_observed_at"]),
+                last_observed_at=_from_iso(r["last_observed_at"]),
+                observation_count=r["observation_count"],
+                trace_ids=json.loads(r["trace_ids_json"]),
+                span_ids=json.loads(r["span_ids_json"]),
+                evidence_summary=r["evidence_summary"],
+            )
+            for r in rows
+        ]
+
     def span_exists(self, trace_id: str, span_id: str) -> bool:
         """Check whether a span with (trace_id, span_id) already exists."""
         with self._lock, self._connect() as conn:
@@ -453,6 +645,166 @@ class TelemetryStorage:
                 (trace_id, span_id),
             ).fetchone()
         return row is not None
+
+    def get_metrics_in_window(
+        self, service_id: str, start_time: datetime, end_time: datetime, limit: Optional[int] = None
+    ) -> List[MetricSample]:
+        """Retrieve bounded metric samples for a service within a UTC time window."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM metric_samples
+                WHERE service_id = ? AND timestamp >= ? AND timestamp <= ?
+                ORDER BY timestamp DESC
+                LIMIT ?
+                """,
+                (service_id, _to_iso(start_time), _to_iso(end_time), lim),
+            ).fetchall()
+        return [
+            MetricSample(
+                id=r["id"],
+                service_id=r["service_id"],
+                metric_name=r["metric_name"],
+                metric_value=r["metric_value"],
+                unit=r["unit"],
+                timestamp=_from_iso(r["timestamp"]),  # type: ignore[arg-type]
+                source=r["source"],
+                resource_attributes=json.loads(r["resource_attributes"]),
+                metric_attributes=json.loads(r["metric_attributes"]),
+            )
+            for r in rows
+        ]
+
+    def get_recent_spans(self, limit: Optional[int] = None) -> List[SpanRecord]:
+        """Retrieve recent spans bounded by limit."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM spans
+                ORDER BY start_time DESC
+                LIMIT ?
+                """,
+                (lim,),
+            ).fetchall()
+        return [
+            SpanRecord(
+                trace_id=r["trace_id"],
+                span_id=r["span_id"],
+                parent_span_id=r["parent_span_id"],
+                service_id=r["service_id"],
+                operation_name=r["operation_name"],
+                start_time=_from_iso(r["start_time"]),  # type: ignore[arg-type]
+                end_time=_from_iso(r["end_time"]),  # type: ignore[arg-type]
+                duration_ms=r["duration_ms"],
+                status=r["status"],
+                span_kind=r["span_kind"],
+                attributes=json.loads(r["attributes"]),
+            )
+            for r in rows
+        ]
+
+    def store_runtime_health(self, evaluation: RuntimeHealthEvaluation) -> None:
+        """Persist or update a service's runtime health evaluation."""
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO runtime_health_evaluations (
+                    service_id, status, evaluated_at, last_observed_at,
+                    evidence_count, reason, evidence_json, staleness_seconds, evaluation_version
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    evaluation.service_id,
+                    evaluation.status,
+                    _to_iso(evaluation.evaluated_at),
+                    _to_iso(evaluation.last_observed_at),
+                    evaluation.evidence_count,
+                    evaluation.reason,
+                    json.dumps([e.model_dump(mode="json") for e in evaluation.evidence]),
+                    evaluation.staleness_seconds,
+                    evaluation.evaluation_version,
+                ),
+            )
+
+    def get_runtime_health(self, service_id: str) -> Optional[RuntimeHealthEvaluation]:
+        """Retrieve the latest persisted runtime health evaluation for a service."""
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM runtime_health_evaluations WHERE service_id = ?",
+                (service_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return RuntimeHealthEvaluation(
+            service_id=row["service_id"],
+            status=row["status"],
+            evaluated_at=_from_iso(row["evaluated_at"]),  # type: ignore[arg-type]
+            last_observed_at=_from_iso(row["last_observed_at"]),
+            evidence_count=row["evidence_count"],
+            reason=row["reason"],
+            evidence=[HealthEvidenceItem.model_validate(item) for item in json.loads(row["evidence_json"])],
+            staleness_seconds=row["staleness_seconds"],
+            evaluation_version=row["evaluation_version"],
+        )
+
+    def store_runtime_dependencies(self, deps: List[RuntimeDependencyRecord]) -> None:
+        """Persist runtime dependency records."""
+        if not deps:
+            return
+        rows = [
+            (
+                d.source_service_id,
+                d.target_service_id,
+                d.relationship_type,
+                d.evidence_type,
+                d.classification,
+                _to_iso(d.first_observed_at),
+                _to_iso(d.last_observed_at),
+                d.observation_count,
+                json.dumps(d.trace_ids),
+                json.dumps(d.span_ids),
+                d.evidence_summary,
+            )
+            for d in deps
+        ]
+        with self._lock, self._connect() as conn:
+            conn.executemany(
+                """
+                INSERT OR REPLACE INTO runtime_dependencies (
+                    source_service_id, target_service_id, relationship_type,
+                    evidence_type, classification, first_observed_at, last_observed_at,
+                    observation_count, trace_ids_json, span_ids_json, evidence_summary
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+
+    def get_runtime_dependencies(self, limit: Optional[int] = None) -> List[RuntimeDependencyRecord]:
+        """Retrieve bounded persisted runtime dependency records."""
+        lim = min(limit or self.default_limit, self.default_limit)
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM runtime_dependencies LIMIT ?",
+                (lim,),
+            ).fetchall()
+        return [
+            RuntimeDependencyRecord(
+                source_service_id=r["source_service_id"],
+                target_service_id=r["target_service_id"],
+                relationship_type=r["relationship_type"],
+                evidence_type=r["evidence_type"],
+                classification=r["classification"],
+                first_observed_at=_from_iso(r["first_observed_at"]),
+                last_observed_at=_from_iso(r["last_observed_at"]),
+                observation_count=r["observation_count"],
+                trace_ids=json.loads(r["trace_ids_json"]),
+                span_ids=json.loads(r["span_ids_json"]),
+                evidence_summary=r["evidence_summary"],
+            )
+            for r in rows
+        ]
 
 
 @lru_cache

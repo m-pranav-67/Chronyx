@@ -78,6 +78,45 @@ class Settings(BaseSettings):
         description="Maximum length of a span operation_name",
     )
 
+    # Runtime health evaluation thresholds (Phase 2, M3)
+    health_evaluation_enabled: bool = Field(
+        default=True,
+        description="Enable runtime health evaluation",
+    )
+    health_telemetry_max_age_seconds: int = Field(
+        default=300,
+        ge=10,
+        description="Maximum age in seconds for telemetry to be considered fresh",
+    )
+    health_evaluation_window_seconds: int = Field(
+        default=300,
+        ge=10,
+        description="Time window in seconds for metric aggregation",
+    )
+    health_cpu_degraded_percent: float = Field(
+        default=85.0,
+        ge=1.0,
+        le=100.0,
+        description="CPU utilization percentage threshold for DEGRADED state",
+    )
+    health_memory_degraded_percent: float = Field(
+        default=85.0,
+        ge=1.0,
+        le=100.0,
+        description="Memory utilization percentage threshold for DEGRADED state",
+    )
+    health_latency_degraded_ms: float = Field(
+        default=1000.0,
+        ge=1.0,
+        description="Request latency threshold in ms for DEGRADED state",
+    )
+    health_error_rate_degraded_percent: float = Field(
+        default=5.0,
+        ge=0.1,
+        le=100.0,
+        description="HTTP error rate percentage threshold for DEGRADED state",
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

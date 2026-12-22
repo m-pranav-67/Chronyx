@@ -1,12 +1,14 @@
 """SQLite-backed telemetry storage with WAL mode and retention management."""
 
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 import json
 from pathlib import Path
 import sqlite3
 from threading import Lock
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
+from app.core.config import get_settings
 from app.telemetry.models import (
     LogRecord,
     MetricSample,
@@ -434,3 +436,33 @@ class TelemetryStorage:
                 cur = conn.execute(f"DELETE FROM {table} WHERE {col} < ?", (cutoff,))
                 deleted[table] = cur.rowcount
         return deleted
+
+    def record_exists(self, table: str, key_col: str, key_val: str) -> bool:
+        """Check whether a record with the given primary key already exists."""
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                f"SELECT 1 FROM {table} WHERE {key_col} = ? LIMIT 1", (key_val,)
+            ).fetchone()
+        return row is not None
+
+    def span_exists(self, trace_id: str, span_id: str) -> bool:
+        """Check whether a span with (trace_id, span_id) already exists."""
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM spans WHERE trace_id = ? AND span_id = ? LIMIT 1",
+                (trace_id, span_id),
+            ).fetchone()
+        return row is not None
+
+
+@lru_cache
+def get_telemetry_storage() -> TelemetryStorage:
+    """FastAPI dependency provider for the singleton TelemetryStorage."""
+    settings = get_settings()
+    return TelemetryStorage(
+        db_path=settings.telemetry_db_path,
+        wal_mode=settings.telemetry_sqlite_wal,
+        retention_hours=settings.telemetry_retention_hours,
+        max_records=settings.telemetry_max_records,
+        default_limit=settings.telemetry_query_limit,
+    )

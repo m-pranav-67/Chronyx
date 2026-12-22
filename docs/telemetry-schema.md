@@ -20,4 +20,4 @@ All timestamps must be timezone-aware and are normalized to **UTC**.
   - `logs` (indexed on `(service_id, timestamp)` and `trace_id`)
   - `runtime_service_observations` (PK `service_id`)
 - **Retention**: `delete_expired_records()` prunes rows older than `TELEMETRY_RETENTION_HOURS` (default `24`).
-- **Configuration** (`backend/.env.example`): `TELEMETRY_DB_PATH`, `TELEMETRY_SQLITE_WAL`, `TELEMETRY_MAX_RECORDS`, `TELEMETRY_RETENTION_HOURS`, `TELEMETRY_QUERY_LIMIT`.
+- **Configuration** (`backend/.env.example`): `TELEMETRY_DB_PATH`, `TELEMETRY_SQLITE_WAL`, `TELEMETRY_MAX_RECORDS`, `TELEMETRY_RETENTION_HOURS`, `TELEMETRY_QUERY_LIMIT`, `TELEMETRY_MAX_BATCH_SIZE`, `TELEMETRY_MAX_ATTRIBUTES`, `TELEMETRY_MAX_MESSAGE_LENGTH`, `TELEMETRY_MAX_OPERATION_LENGTH`.

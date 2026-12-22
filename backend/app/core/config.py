@@ -55,6 +55,28 @@ class Settings(BaseSettings):
         le=5000,
         description="Default maximum number of records returned per query",
     )
+    telemetry_max_batch_size: int = Field(
+        default=500,
+        ge=1,
+        le=5000,
+        description="Maximum number of telemetry records accepted per batch request",
+    )
+    telemetry_max_attributes: int = Field(
+        default=32,
+        ge=1,
+        le=256,
+        description="Maximum number of attribute keys per telemetry record",
+    )
+    telemetry_max_message_length: int = Field(
+        default=4096,
+        ge=64,
+        description="Maximum length of a structured log message",
+    )
+    telemetry_max_operation_length: int = Field(
+        default=256,
+        ge=16,
+        description="Maximum length of a span operation_name",
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

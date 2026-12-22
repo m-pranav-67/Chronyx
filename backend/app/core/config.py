@@ -30,6 +30,93 @@ class Settings(BaseSettings):
         description="Optional path to a YAML service discovery configuration file",
     )
 
+    # Telemetry SQLite storage settings
+    telemetry_db_path: str = Field(
+        default="data/chronyx_telemetry.db",
+        description="Path to the SQLite telemetry database file",
+    )
+    telemetry_sqlite_wal: bool = Field(
+        default=True,
+        description="Enable SQLite Write-Ahead Logging (WAL) mode",
+    )
+    telemetry_max_records: int = Field(
+        default=100000,
+        ge=100,
+        description="Maximum retained records per telemetry table",
+    )
+    telemetry_retention_hours: int = Field(
+        default=24,
+        ge=1,
+        description="Retention duration in hours for telemetry records",
+    )
+    telemetry_query_limit: int = Field(
+        default=500,
+        ge=1,
+        le=5000,
+        description="Default maximum number of records returned per query",
+    )
+    telemetry_max_batch_size: int = Field(
+        default=500,
+        ge=1,
+        le=5000,
+        description="Maximum number of telemetry records accepted per batch request",
+    )
+    telemetry_max_attributes: int = Field(
+        default=32,
+        ge=1,
+        le=256,
+        description="Maximum number of attribute keys per telemetry record",
+    )
+    telemetry_max_message_length: int = Field(
+        default=4096,
+        ge=64,
+        description="Maximum length of a structured log message",
+    )
+    telemetry_max_operation_length: int = Field(
+        default=256,
+        ge=16,
+        description="Maximum length of a span operation_name",
+    )
+
+    # Runtime health evaluation thresholds (Phase 2, M3)
+    health_evaluation_enabled: bool = Field(
+        default=True,
+        description="Enable runtime health evaluation",
+    )
+    health_telemetry_max_age_seconds: int = Field(
+        default=300,
+        ge=10,
+        description="Maximum age in seconds for telemetry to be considered fresh",
+    )
+    health_evaluation_window_seconds: int = Field(
+        default=300,
+        ge=10,
+        description="Time window in seconds for metric aggregation",
+    )
+    health_cpu_degraded_percent: float = Field(
+        default=85.0,
+        ge=1.0,
+        le=100.0,
+        description="CPU utilization percentage threshold for DEGRADED state",
+    )
+    health_memory_degraded_percent: float = Field(
+        default=85.0,
+        ge=1.0,
+        le=100.0,
+        description="Memory utilization percentage threshold for DEGRADED state",
+    )
+    health_latency_degraded_ms: float = Field(
+        default=1000.0,
+        ge=1.0,
+        description="Request latency threshold in ms for DEGRADED state",
+    )
+    health_error_rate_degraded_percent: float = Field(
+        default=5.0,
+        ge=0.1,
+        le=100.0,
+        description="HTTP error rate percentage threshold for DEGRADED state",
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

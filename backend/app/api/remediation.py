@@ -24,6 +24,19 @@ from app.remediation.approval_service import (
     ApprovalService,
 )
 from app.remediation.approval_storage import ApprovalStorage, get_approval_storage
+from app.remediation.execution.models import (
+    CreateExecutionRequest,
+    ExecutionAuditEvent,
+    ExecutionRequest,
+    ExecutionResult,
+    ExecutionStatus,
+)
+from app.remediation.execution.service import (
+    ExecutionConflictError,
+    ExecutionNotFoundError,
+    ExecutionService,
+)
+from app.remediation.execution.storage import ExecutionStorage, get_execution_storage
 from app.remediation.impact_analyzer import ImpactAnalyzer
 from app.remediation.models import (
     RecommendationCollection,
@@ -261,6 +274,138 @@ def check_recommendation_authorization(
     return service.check_authorization(recommendation_id)
 
 
+def get_execution_service(
+    exec_storage: ExecutionStorage = Depends(get_execution_storage),
+    rec_storage: RecommendationStorage = Depends(get_recommendation_storage),
+    risk_storage: RiskStorage = Depends(get_risk_storage),
+    approval_storage: ApprovalStorage = Depends(get_approval_storage),
+    approval_service: ApprovalService = Depends(get_approval_service),
+    inventory_store: InventoryStore = Depends(get_inventory_store),
+) -> ExecutionService:
+    """FastAPI dependency provider for ExecutionService."""
+    return ExecutionService(
+        exec_storage=exec_storage,
+        rec_storage=rec_storage,
+        risk_storage=risk_storage,
+        approval_storage=approval_storage,
+        approval_service=approval_service,
+        inventory_store=inventory_store,
+    )
+
+
+@router.post("/executions", response_model=ExecutionRequest, status_code=status.HTTP_201_CREATED)
+def create_execution_request(
+    payload: CreateExecutionRequest,
+    service: ExecutionService = Depends(get_execution_service),
+) -> ExecutionRequest:
+    """Queue a controlled or simulated remediation execution."""
+    try:
+        return service.create_execution(payload)
+    except ExecutionConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/executions", response_model=PaginatedResponse[ExecutionRequest])
+def list_executions(
+    recommendation_id: Optional[str] = None,
+    exec_status: Optional[ExecutionStatus] = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    storage: ExecutionStorage = Depends(get_execution_storage),
+) -> PaginatedResponse[ExecutionRequest]:
+    """List remediation executions with filtering and pagination."""
+    items, has_more = storage.list_executions(
+        recommendation_id=recommendation_id,
+        status=exec_status.value if exec_status else None,
+        limit=limit,
+        offset=offset,
+    )
+    return PaginatedResponse(
+        items=items,
+        limit=limit,
+        offset=offset,
+        returned_count=len(items),
+        has_more=has_more,
+    )
+
+
+@router.get("/executions/{execution_id}", response_model=ExecutionRequest)
+def get_execution(
+    execution_id: str,
+    storage: ExecutionStorage = Depends(get_execution_storage),
+) -> ExecutionRequest:
+    """Retrieve execution request details."""
+    req = storage.get_execution(execution_id)
+    if req is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Execution '{execution_id}' not found.",
+        )
+    return req
+
+
+@router.post("/executions/{execution_id}/run", response_model=ExecutionResult)
+def run_execution(
+    execution_id: str,
+    service: ExecutionService = Depends(get_execution_service),
+) -> ExecutionResult:
+    """Run preflight validation and execute through the selected adapter."""
+    try:
+        return service.run_execution(execution_id)
+    except ExecutionNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ExecutionConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post("/executions/{execution_id}/cancel", response_model=ExecutionRequest)
+def cancel_execution(
+    execution_id: str,
+    service: ExecutionService = Depends(get_execution_service),
+) -> ExecutionRequest:
+    """Cancel a queued execution."""
+    try:
+        return service.cancel_execution(execution_id)
+    except ExecutionNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ExecutionConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/executions/{execution_id}/audit", response_model=List[ExecutionAuditEvent])
+def get_execution_audit(
+    execution_id: str,
+    storage: ExecutionStorage = Depends(get_execution_storage),
+) -> List[ExecutionAuditEvent]:
+    """Retrieve append-only audit history for an execution."""
+    if storage.get_execution(execution_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Execution '{execution_id}' not found.",
+        )
+    return storage.get_audit_history(execution_id)
+
+
+@router.get("/recommendations/{recommendation_id}/executions", response_model=PaginatedResponse[ExecutionRequest])
+def get_recommendation_executions(
+    recommendation_id: str,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    storage: ExecutionStorage = Depends(get_execution_storage),
+) -> PaginatedResponse[ExecutionRequest]:
+    """List executions associated with a recommendation."""
+    items, has_more = storage.list_executions(
+        recommendation_id=recommendation_id, limit=limit, offset=offset
+    )
+    return PaginatedResponse(
+        items=items,
+        limit=limit,
+        offset=offset,
+        returned_count=len(items),
+        has_more=has_more,
+    )
+
+
 @router.get("/recommendations/{recommendation_id}", response_model=RemediationRecommendation)
 def get_recommendation(
     recommendation_id: str,
@@ -488,3 +633,135 @@ def check_recommendation_authorization(
 ) -> AuthorizationResult:
     """Check whether a recommendation has valid human authorization."""
     return service.check_authorization(recommendation_id)
+
+
+def get_execution_service(
+    exec_storage: ExecutionStorage = Depends(get_execution_storage),
+    rec_storage: RecommendationStorage = Depends(get_recommendation_storage),
+    risk_storage: RiskStorage = Depends(get_risk_storage),
+    approval_storage: ApprovalStorage = Depends(get_approval_storage),
+    approval_service: ApprovalService = Depends(get_approval_service),
+    inventory_store: InventoryStore = Depends(get_inventory_store),
+) -> ExecutionService:
+    """FastAPI dependency provider for ExecutionService."""
+    return ExecutionService(
+        exec_storage=exec_storage,
+        rec_storage=rec_storage,
+        risk_storage=risk_storage,
+        approval_storage=approval_storage,
+        approval_service=approval_service,
+        inventory_store=inventory_store,
+    )
+
+
+@router.post("/executions", response_model=ExecutionRequest, status_code=status.HTTP_201_CREATED)
+def create_execution_request(
+    payload: CreateExecutionRequest,
+    service: ExecutionService = Depends(get_execution_service),
+) -> ExecutionRequest:
+    """Queue a controlled or simulated remediation execution."""
+    try:
+        return service.create_execution(payload)
+    except ExecutionConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/executions", response_model=PaginatedResponse[ExecutionRequest])
+def list_executions(
+    recommendation_id: Optional[str] = None,
+    exec_status: Optional[ExecutionStatus] = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    storage: ExecutionStorage = Depends(get_execution_storage),
+) -> PaginatedResponse[ExecutionRequest]:
+    """List remediation executions with filtering and pagination."""
+    items, has_more = storage.list_executions(
+        recommendation_id=recommendation_id,
+        status=exec_status.value if exec_status else None,
+        limit=limit,
+        offset=offset,
+    )
+    return PaginatedResponse(
+        items=items,
+        limit=limit,
+        offset=offset,
+        returned_count=len(items),
+        has_more=has_more,
+    )
+
+
+@router.get("/executions/{execution_id}", response_model=ExecutionRequest)
+def get_execution(
+    execution_id: str,
+    storage: ExecutionStorage = Depends(get_execution_storage),
+) -> ExecutionRequest:
+    """Retrieve execution request details."""
+    req = storage.get_execution(execution_id)
+    if req is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Execution '{execution_id}' not found.",
+        )
+    return req
+
+
+@router.post("/executions/{execution_id}/run", response_model=ExecutionResult)
+def run_execution(
+    execution_id: str,
+    service: ExecutionService = Depends(get_execution_service),
+) -> ExecutionResult:
+    """Run preflight validation and execute through the selected adapter."""
+    try:
+        return service.run_execution(execution_id)
+    except ExecutionNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ExecutionConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post("/executions/{execution_id}/cancel", response_model=ExecutionRequest)
+def cancel_execution(
+    execution_id: str,
+    service: ExecutionService = Depends(get_execution_service),
+) -> ExecutionRequest:
+    """Cancel a queued execution."""
+    try:
+        return service.cancel_execution(execution_id)
+    except ExecutionNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ExecutionConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/executions/{execution_id}/audit", response_model=List[ExecutionAuditEvent])
+def get_execution_audit(
+    execution_id: str,
+    storage: ExecutionStorage = Depends(get_execution_storage),
+) -> List[ExecutionAuditEvent]:
+    """Retrieve append-only audit history for an execution."""
+    if storage.get_execution(execution_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Execution '{execution_id}' not found.",
+        )
+    return storage.get_audit_history(execution_id)
+
+
+@router.get("/recommendations/{recommendation_id}/executions", response_model=PaginatedResponse[ExecutionRequest])
+def get_recommendation_executions(
+    recommendation_id: str,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    storage: ExecutionStorage = Depends(get_execution_storage),
+) -> PaginatedResponse[ExecutionRequest]:
+    """List executions associated with a recommendation."""
+    items, has_more = storage.list_executions(
+        recommendation_id=recommendation_id, limit=limit, offset=offset
+    )
+    return PaginatedResponse(
+        items=items,
+        limit=limit,
+        offset=offset,
+        returned_count=len(items),
+        has_more=has_more,
+    )

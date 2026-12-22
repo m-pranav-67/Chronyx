@@ -7,9 +7,9 @@ interface StatusBadgeProps {
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ label, variant = 'neutral' }) => {
   const styles = {
-    neutral: 'border-[#263449] bg-[#151F2D] text-[#91A0B5]',
-    azure: 'border-[#168BFF]/40 bg-[#168BFF]/10 text-[#168BFF]',
-    warning: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    neutral: 'border-[#243559] bg-[#162038] text-[#CBD5E1]',
+    azure: 'border-[#2563EB]/60 bg-[#2563EB]/15 text-white',
+    warning: 'border-[#DC143C]/60 bg-[#DC143C]/15 text-white',
   };
 
   return (
@@ -19,10 +19,10 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ label, variant = 'neut
       <span
         className={`h-1.5 w-1.5 rounded-full ${
           variant === 'azure'
-            ? 'bg-[#168BFF]'
+            ? 'bg-[#3B82F6]'
             : variant === 'warning'
-            ? 'bg-amber-400'
-            : 'bg-[#91A0B5]'
+            ? 'bg-[#DC143C]'
+            : 'bg-[#CBD5E1]'
         }`}
       />
       {label}

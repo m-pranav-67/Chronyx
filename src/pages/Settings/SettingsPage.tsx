@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Settings as SettingsIcon } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { ToggleSquash } from '../../components/interactions/ToggleSquash';
+import { HoldToConfirm } from '../../components/interactions/HoldToConfirm';
 import { useToast } from '../../hooks/useToast';
 
 type SettingsSection =
@@ -59,8 +61,8 @@ export const SettingsPage: React.FC = () => {
               onClick={() => setActiveSection(sec)}
               className={`flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
                 activeSection === sec
-                  ? 'bg-[#168BFF]/15 text-[#168BFF] border border-[#168BFF]/30'
-                  : 'text-[#91A0B5] hover:bg-[#101722] hover:text-white border border-transparent'
+                  ? 'bg-[#E9F9FB] text-[#121D20] border border-[#24D2E9]/50 font-semibold'
+                  : 'text-[#64757A] hover:bg-white hover:text-[#121D20] border border-transparent'
               }`}
             >
               <span>{sec}</span>
@@ -71,12 +73,12 @@ export const SettingsPage: React.FC = () => {
         {/* Settings Panel */}
         <form
           onSubmit={handleSaveLocal}
-          className="rounded-xl border border-[#263449] bg-[#101722] p-6 lg:col-span-9 space-y-5"
+          className="rounded-xl border border-[#DCE7E9] bg-white p-6 lg:col-span-9 space-y-5 shadow-xs"
         >
-          <div className="flex items-center justify-between border-b border-[#263449] pb-4">
+          <div className="flex items-center justify-between border-b border-[#DCE7E9] pb-4">
             <div className="flex items-center gap-2">
-              <SettingsIcon className="h-4 w-4 text-[#168BFF]" />
-              <h2 className="text-base font-semibold text-white">{activeSection}</h2>
+              <SettingsIcon className="h-4 w-4 text-[#3C5BE7]" />
+              <h2 className="text-base font-semibold text-[#121D20]">{activeSection}</h2>
             </div>
             <StatusBadge label="Unconfigured" />
           </div>
@@ -84,80 +86,90 @@ export const SettingsPage: React.FC = () => {
           {activeSection === 'General' && (
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-white">
+                <label className="block text-xs font-medium text-[#121D20]">
                   FastAPI Backend Endpoint (Future Integration)
                 </label>
                 <input
                   type="url"
                   value={backendUrl}
                   onChange={(e) => setBackendUrl(e.target.value)}
-                  placeholder="https://api.chronyx.internal"
-                  className="mt-1.5 w-full max-w-md rounded-lg border border-[#263449] bg-[#080B12] px-3 py-2 text-xs font-mono text-white placeholder-[#91A0B5]/60 focus:border-[#168BFF] focus:outline-none"
+                  placeholder="https://api.nullforce.internal"
+                  className="mt-1.5 w-full max-w-md rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] px-3 py-2 text-xs font-mono text-[#121D20] placeholder-[#64757A]/60 focus:border-[#24D2E9] focus:outline-none"
                 />
               </div>
             </div>
           )}
 
           {activeSection === 'Profile' && (
-            <p className="text-xs text-[#91A0B5]">
+            <p className="text-xs text-[#64757A]">
               No user account is signed in. Authentication and profile details will appear here
               after backend integration.
             </p>
           )}
 
           {activeSection === 'Appearance' && (
-            <label className="flex items-center justify-between max-w-md text-xs text-white">
+            <div className="flex items-center justify-between max-w-md text-xs text-[#121D20]">
               <span>Compact Table & Panel Density</span>
-              <input
-                type="checkbox"
+              <ToggleSquash
                 checked={compactDensity}
-                onChange={(e) => setCompactDensity(e.target.checked)}
-                className="h-4 w-4 accent-[#168BFF]"
+                onChange={setCompactDensity}
+                label="Compact Table and Panel Density"
               />
-            </label>
+            </div>
           )}
 
           {activeSection === 'Notifications' && (
-            <label className="flex items-center justify-between max-w-md text-xs text-white">
+            <div className="flex items-center justify-between max-w-md text-xs text-[#121D20]">
               <span>Notify on Verification Completion (when connected)</span>
-              <input
-                type="checkbox"
+              <ToggleSquash
                 checked={notifyVerification}
-                onChange={(e) => setNotifyVerification(e.target.checked)}
-                className="h-4 w-4 accent-[#168BFF]"
+                onChange={setNotifyVerification}
+                label="Notify on Verification Completion"
               />
-            </label>
+            </div>
           )}
 
           {(activeSection === 'Project Preferences' ||
             activeSection === 'Data Management' ||
             activeSection === 'Agent Configuration') && (
-            <p className="text-xs text-[#91A0B5]">
-              {activeSection} controls will become active once a Chronyx backend service is
+            <p className="text-xs text-[#64757A]">
+              {activeSection} controls will become active once a Null Force backend service is
               connected.
             </p>
           )}
 
           {activeSection === 'System Information' && (
             <dl className="space-y-2 text-xs">
-              <div className="flex justify-between max-w-md border-b border-[#263449] pb-2">
-                <dt className="text-[#91A0B5]">Frontend Mode</dt>
-                <dd className="font-mono text-white">Standalone UI (No Backend)</dd>
+              <div className="flex justify-between max-w-md border-b border-[#DCE7E9] pb-2">
+                <dt className="text-[#64757A]">Frontend Mode</dt>
+                <dd className="font-mono text-[#121D20]">Standalone UI (No Backend)</dd>
               </div>
-              <div className="flex justify-between max-w-md border-b border-[#263449] pb-2">
-                <dt className="text-[#91A0B5]">Backend Status</dt>
-                <dd className="font-mono text-amber-400">Not Connected</dd>
+              <div className="flex justify-between max-w-md border-b border-[#DCE7E9] pb-2">
+                <dt className="text-[#64757A]">Backend Status</dt>
+                <dd className="font-mono text-[#C98F35]">Not Connected</dd>
               </div>
             </dl>
           )}
 
-          <div className="pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
             <button
               type="submit"
-              className="rounded-lg bg-[#168BFF] px-4 py-2 text-xs font-medium text-white hover:bg-[#0866D9] transition-colors"
+              className="rounded-lg bg-[#24D2E9] px-4 py-2 text-xs font-semibold text-[#121D20] hover:bg-[#1EC0D6] transition-colors"
             >
               Save Local Preferences
             </button>
+            <HoldToConfirm
+              label="Reset Local Preferences"
+              onConfirm={() => {
+                setBackendUrl('');
+                setCompactDensity(false);
+                setNotifyVerification(true);
+                addToast({
+                  title: 'Local preferences reset',
+                  variant: 'info',
+                });
+              }}
+            />
           </div>
         </form>
       </div>

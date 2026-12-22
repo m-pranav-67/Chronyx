@@ -1,100 +1,109 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import {
-  ArrowRight,
-  ShieldCheck,
-  SearchCode,
-  Activity,
-  Archive,
-  FileDiff,
-  Bot,
-  GitBranch,
-  Layers,
-  Terminal,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { createTimeline, stagger } from 'animejs';
 import { ChronyxLogo } from '../../components/common/ChronyxLogo';
+import { GlyphIcon } from '../../components/icons/GlyphIcon';
+import type { GlyphName } from '../../components/icons/IconRegistry';
+import { useAnimeScope } from '../../animations/useAnime';
+import { animatePageSections } from '../../animations/pageTransitions';
 
 export const LandingPage: React.FC = () => {
-  const capabilities = [
+  const [tilt, setTilt] = useState({ rx: 6, ry: -10 });
+
+  const rootRef = useAnimeScope<HTMLDivElement>((el) => {
+    const tl = createTimeline({ defaults: { ease: 'out(3)' } });
+    tl.add(el.querySelectorAll('[data-hero-item]'), {
+      opacity: [0, 1],
+      translateY: [18, 0],
+      duration: 440,
+      delay: stagger(70),
+    }).add(
+      el.querySelectorAll('[data-3d-layer]'),
+      {
+        opacity: [0, 1],
+        scale: [0.92, 1],
+        duration: 420,
+        delay: stagger(80),
+      },
+      '-=260'
+    );
+
+    animatePageSections(el);
+  }, []);
+
+  const handleStageMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: -y * 14, ry: x * 16 });
+  };
+
+  const capabilities: Array<{ glyph: GlyphName; title: string; description: string }> = [
     {
-      icon: SearchCode,
+      glyph: 'investigation',
       title: 'Structured Failure Investigation',
       description:
         'Organize software incidents into dedicated workspaces with failure details, root cause hypotheses, and verification gates.',
     },
     {
-      icon: Activity,
+      glyph: 'trace',
       title: 'Execution Trace Analysis',
       description:
         'Inspect execution timelines, function-call hierarchies, and stack traces in a developer-first forensic environment.',
     },
     {
-      icon: Archive,
+      glyph: 'evidence',
       title: 'Evidence Vault',
       description:
         'Collect and categorize runtime logs, snapshots, test outputs, and dependency metadata in one auditable repository.',
     },
     {
-      icon: FileDiff,
+      glyph: 'patch',
       title: 'Patch Inspection',
       description:
         'Compare proposed code changes side-by-side against original failure behaviour before approving for verification.',
     },
     {
-      icon: ShieldCheck,
+      glyph: 'verification',
       title: 'Evidence-Driven Verification',
       description:
         'Establish whether a proposed software fix genuinely resolves the original problem with repeatable verification criteria.',
     },
     {
-      icon: Bot,
+      glyph: 'agent',
       title: 'Agentic Orchestration Ready',
       description:
         'Configurable workspace architecture designed for future autonomous investigation, trace, and verification agents.',
     },
   ];
 
-  const workflowSteps = [
-    { step: '01', title: 'Failure Detection', detail: 'Capture incident context and target repository metadata.' },
-    { step: '02', title: 'Evidence Collection', detail: 'Attach runtime logs, stack traces, and execution snapshots.' },
-    { step: '03', title: 'Root Cause Analysis', detail: 'Correlate execution paths to isolate the underlying defect.' },
-    { step: '04', title: 'Patch Inspection', detail: 'Review proposed code diffs in a structured comparison workspace.' },
-    { step: '05', title: 'Verification', detail: 'Validate that the fix resolves the original failure behaviour.' },
-  ];
-
   return (
-    <div className="min-h-screen bg-[#080B12] text-white">
+    <div ref={rootRef} className="min-h-screen text-white">
       {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-[#263449] bg-[#080B12]/85 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-white/15 bg-[#0D1B3E]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="focus:outline-none">
             <ChronyxLogo />
           </Link>
-          <nav className="hidden items-center gap-7 text-sm text-[#91A0B5] md:flex">
-            <a href="#overview" className="hover:text-white transition-colors">
-              Product
-            </a>
+          <nav className="hidden items-center gap-7 text-sm text-[#CBD5E1] md:flex">
             <a href="#capabilities" className="hover:text-white transition-colors">
               Capabilities
             </a>
             <a href="#workflow" className="hover:text-white transition-colors">
-              How It Works
-            </a>
-            <a href="#preview" className="hover:text-white transition-colors">
-              Documentation
+              Architecture
             </a>
           </nav>
           <div className="flex items-center gap-3">
             <Link
               to="/settings"
-              className="hidden rounded-lg border border-[#263449] bg-[#101722] px-3.5 py-2 text-xs font-medium text-[#91A0B5] hover:border-[#364966] hover:text-white transition-colors sm:inline-flex"
+              className="hidden rounded-lg border border-white/20 bg-[#162038]/80 px-3.5 py-2 text-xs font-medium text-white hover:border-[#DC143C] transition-colors sm:inline-flex"
             >
               Sign In
             </Link>
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0866D9] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#DC143C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B91C1C] transition-colors shadow-lg"
             >
               Launch Dashboard
               <ArrowRight className="h-3.5 w-3.5" />
@@ -103,126 +112,120 @@ export const LandingPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-[#263449] chronyx-grid-bg">
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#168BFF]/8 via-transparent to-[#080B12]" />
+      {/* 3D Perspective Hero Stage */}
+      <section className="relative overflow-hidden border-b border-white/15 aurora-grid-bg">
         <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
           <div className="grid items-center gap-12 lg:grid-cols-12">
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45 }}
-              className="lg:col-span-7"
-            >
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#168BFF]/30 bg-[#168BFF]/10 px-3 py-1 text-xs font-medium text-[#168BFF]">
-                <Terminal className="h-3.5 w-3.5" />
+            <div className="lg:col-span-6">
+              <div
+                data-hero-item
+                className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#162038]/90 px-3 py-1 text-xs font-medium text-white shadow-md"
+              >
+                <GlyphIcon name="terminal" size={14} />
                 <span>Software Failure Investigation & Patch Verification</span>
               </div>
-              <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.1]">
+              <h1
+                data-hero-item
+                className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.08]"
+              >
                 Every Failure Has a Story.{' '}
-                <span className="text-[#168BFF]">Find the Evidence.</span>
+                <span className="text-[#DC143C]">Find the Evidence.</span>
               </h1>
-              <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#91A0B5] sm:text-lg">
+              <p
+                data-hero-item
+                className="mt-5 max-w-xl text-base leading-relaxed text-[#E2E8F0] sm:text-lg"
+              >
                 Investigate software failures, understand execution behaviour and establish
                 evidence-backed confidence in software fixes.
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <div data-hero-item className="mt-8 flex flex-wrap items-center gap-3.5">
                 <Link
                   to="/dashboard"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#168BFF] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0866D9] transition-colors"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#DC143C] px-5 py-3 text-sm font-semibold text-white hover:bg-[#B91C1C] transition-colors shadow-xl"
                 >
-                  Launch Chronyx
+                  Launch Null Force
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <a
                   href="#capabilities"
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#263449] bg-[#101722] px-5 py-3 text-sm font-medium text-white hover:border-[#364966] hover:bg-[#151F2D] transition-colors"
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-[#162038]/85 px-5 py-3 text-sm font-medium text-white hover:border-[#3B82F6] transition-colors"
                 >
                   Explore Platform
                 </a>
               </div>
-            </motion.div>
+            </div>
 
-            {/* Purely Decorative Abstract Execution Path Composition */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-              className="lg:col-span-5"
+            {/* Interactive 3D Floating Slab Composition */}
+            <div
+              className="lg:col-span-6 flex items-center justify-center"
+              onMouseMove={handleStageMove}
+              onMouseLeave={() => setTilt({ rx: 6, ry: -10 })}
             >
-              <div className="relative rounded-2xl border border-[#263449] bg-[#101722]/90 p-6 shadow-2xl">
-                <div className="mb-4 flex items-center justify-between border-b border-[#263449] pb-3">
-                  <span className="font-mono text-xs text-[#91A0B5]">execution.topology.canvas</span>
-                  <span className="h-2 w-2 rounded-full bg-[#168BFF]" />
-                </div>
-                <svg
-                  viewBox="0 0 360 220"
-                  className="w-full h-auto"
-                  fill="none"
-                  aria-hidden="true"
+              <div
+                style={{
+                  transform: `perspective(1200px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+                  transformStyle: 'preserve-3d',
+                  transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+                className="relative w-full max-w-md h-80"
+              >
+                {/* Back 3D Layer */}
+                <div
+                  data-3d-layer
+                  style={{ transform: 'translateZ(-40px) translateX(-18px) translateY(-14px)' }}
+                  className="absolute inset-0 rounded-2xl border border-[#2563EB]/50 bg-[#0D1B3E]/90 shadow-2xl"
+                />
+
+                {/* Middle 3D Layer */}
+                <div
+                  data-3d-layer
+                  style={{ transform: 'translateZ(20px)' }}
+                  className="absolute inset-0 rounded-2xl border border-white/20 bg-[#162038]/95 p-6 shadow-2xl backdrop-blur-md"
                 >
-                  <path
-                    d="M40 110 C 95 110, 95 45, 150 45 L 210 45 C 265 45, 265 110, 320 110"
-                    stroke="#263449"
-                    strokeWidth="2"
-                  />
-                  <path
-                    d="M40 110 C 95 110, 95 175, 150 175 L 210 175 C 265 175, 265 110, 320 110"
-                    stroke="#168BFF"
-                    strokeOpacity="0.45"
-                    strokeWidth="2"
-                    strokeDasharray="4 4"
-                  />
-                  <line x1="40" y1="110" x2="320" y2="110" stroke="#168BFF" strokeWidth="2" />
-                  <circle cx="40" cy="110" r="8" fill="#101722" stroke="#168BFF" strokeWidth="2" />
-                  <circle cx="150" cy="45" r="7" fill="#101722" stroke="#263449" strokeWidth="2" />
-                  <circle cx="180" cy="110" r="9" fill="#168BFF" fillOpacity="0.2" stroke="#168BFF" strokeWidth="2" />
-                  <circle cx="210" cy="175" r="7" fill="#101722" stroke="#168BFF" strokeWidth="2" />
-                  <circle cx="320" cy="110" r="8" fill="#101722" stroke="#168BFF" strokeWidth="2" />
-                </svg>
-                <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#263449] pt-3 text-center">
-                  <div className="rounded-lg bg-[#151F2D] py-2">
-                    <GitBranch className="mx-auto h-3.5 w-3.5 text-[#168BFF]" />
-                    <span className="mt-1 block text-[11px] text-[#91A0B5]">Trace Path</span>
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                    <span className="font-mono text-xs text-[#CBD5E1]">nullforce.core.stage</span>
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#DC143C]" />
                   </div>
-                  <div className="rounded-lg bg-[#151F2D] py-2">
-                    <Layers className="mx-auto h-3.5 w-3.5 text-[#168BFF]" />
-                    <span className="mt-1 block text-[11px] text-[#91A0B5]">Evidence</span>
+                  <div className="mt-6 grid grid-cols-3 gap-3">
+                    <div className="rounded-xl border border-white/10 bg-[#0B132B]/80 p-3 text-center">
+                      <GlyphIcon name="trace" size={20} className="mx-auto" />
+                      <span className="mt-2 block text-[11px] font-medium text-white">Traces</span>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-[#0B132B]/80 p-3 text-center">
+                      <GlyphIcon name="evidence" size={20} className="mx-auto" />
+                      <span className="mt-2 block text-[11px] font-medium text-white">Evidence</span>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-[#0B132B]/80 p-3 text-center">
+                      <GlyphIcon name="verification" size={20} className="mx-auto" />
+                      <span className="mt-2 block text-[11px] font-medium text-white">Verify</span>
+                    </div>
                   </div>
-                  <div className="rounded-lg bg-[#151F2D] py-2">
-                    <ShieldCheck className="mx-auto h-3.5 w-3.5 text-[#168BFF]" />
-                    <span className="mt-1 block text-[11px] text-[#91A0B5]">Verification</span>
+                </div>
+
+                {/* Front Floating 3D Accent Card */}
+                <div
+                  data-3d-layer
+                  style={{ transform: 'translateZ(65px) translateX(24px) translateY(180px)' }}
+                  className="absolute right-0 top-0 w-56 rounded-xl border border-[#DC143C]/60 bg-[#0B132B]/95 p-4 shadow-2xl"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <GlyphIcon name="patch" size={18} />
+                    <span className="text-xs font-semibold text-white">Patch Verification</span>
                   </div>
+                  <p className="mt-1.5 text-[11px] text-[#CBD5E1]">
+                    Evidence-backed confidence before deployment.
+                  </p>
                 </div>
               </div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* Platform Overview */}
-      <section id="overview" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-[#263449] bg-[#101722] p-8 sm:p-10">
-          <div className="max-w-3xl">
-            <p className="text-xs font-semibold uppercase tracking-widest text-[#168BFF]">
-              Platform Overview
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold text-white sm:text-3xl">
-              Built for forensic clarity from failure detection to verified resolution.
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#91A0B5]">
-              Chronyx unifies project configuration, investigation workspaces, execution trace
-              inspection, evidence management, patch comparison, and verification criteria into a
-              single cohesive engineering environment.
-            </p>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Core Capabilities */}
-      <section id="capabilities" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <section data-aurora-section id="capabilities" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#168BFF]">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#DC143C]">
             Core Capabilities
           </p>
           <h2 className="mt-2 text-2xl font-semibold text-white sm:text-3xl">
@@ -230,109 +233,24 @@ export const LandingPage: React.FC = () => {
           </h2>
         </div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {capabilities.map((cap) => {
-            const Icon = cap.icon;
-            return (
-              <div
-                key={cap.title}
-                className="rounded-xl border border-[#263449] bg-[#101722] p-6 hover:border-[#168BFF]/50 transition-colors"
-              >
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-[#263449] bg-[#151F2D] text-[#168BFF]">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <h3 className="text-base font-semibold text-white">{cap.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-[#91A0B5]">{cap.description}</p>
+          {capabilities.map((cap) => (
+            <div key={cap.title} className="floating-3d-card rounded-xl p-6">
+              <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#0B132B]">
+                <GlyphIcon name={cap.glyph} size={20} />
               </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Investigation Workflow */}
-      <section id="workflow" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#168BFF]">
-            Investigation Workflow
-          </p>
-          <h2 className="mt-2 text-2xl font-semibold text-white sm:text-3xl">
-            Five-stage verification pipeline
-          </h2>
-        </div>
-        <div className="grid gap-4 md:grid-cols-5">
-          {workflowSteps.map((item) => (
-            <div
-              key={item.step}
-              className="rounded-xl border border-[#263449] bg-[#101722] p-5"
-            >
-              <span className="font-mono text-xs font-semibold text-[#168BFF]">{item.step}</span>
-              <h3 className="mt-2 text-sm font-semibold text-white">{item.title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#91A0B5]">{item.detail}</p>
+              <h3 className="text-base font-semibold text-white">{cap.title}</h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#CBD5E1]">{cap.description}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Empty Interface Preview */}
-      <section id="preview" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-[#263449] bg-[#101722] p-6 sm:p-8">
-          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="text-xl font-semibold text-white">Clean, Unpopulated Workspace</h2>
-              <p className="mt-1 text-xs text-[#91A0B5]">
-                Chronyx starts with zero fabricated data—ready for your real repositories, traces,
-                and verification runs.
-              </p>
-            </div>
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#168BFF]/40 bg-[#168BFF]/10 px-4 py-2 text-xs font-medium text-[#168BFF] hover:bg-[#168BFF]/20 transition-colors"
-            >
-              Open Workspace
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            {['Projects', 'Investigations', 'Verification Centre'].map((panel) => (
-              <div
-                key={panel}
-                className="rounded-xl border border-dashed border-[#263449] bg-[#080B12] p-5 text-center"
-              >
-                <p className="text-xs font-medium text-white">{panel}</p>
-                <p className="mt-1 text-[11px] text-[#91A0B5]">Awaiting real integration data</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Final CTA */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-[#168BFF]/30 bg-gradient-to-r from-[#101722] via-[#151F2D] to-[#101722] p-8 text-center sm:p-12">
-          <h2 className="text-2xl font-semibold text-white sm:text-3xl">
-            Investigate with intelligence. Verify with evidence. Trust the result.
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-[#91A0B5]">
-            Enter the Chronyx workspace to configure projects, explore empty trace and graph
-            canvases, and prepare your verification pipeline.
-          </p>
-          <div className="mt-6">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#168BFF] px-6 py-3 text-sm font-semibold text-white hover:bg-[#0866D9] transition-colors"
-            >
-              Launch Chronyx
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
       {/* Footer */}
-      <footer className="border-t border-[#263449] bg-[#080B12] py-8">
+      <footer id="workflow" className="border-t border-white/15 bg-[#0B132B]/90 py-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
           <ChronyxLogo size="sm" />
-          <p className="text-xs text-[#91A0B5]">
-            CHRONYX — Software Failure Investigation & Patch Verification Platform
+          <p className="text-xs text-[#CBD5E1]">
+            NULL FORCE — Software Failure Investigation & Patch Verification Platform
           </p>
         </div>
       </footer>

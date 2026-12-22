@@ -13,6 +13,7 @@ import {
 import { PageHeader } from '../../components/common/PageHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { GlideTabs } from '../../components/interactions/GlideTabs';
 
 type InvestigationTab =
   | 'Overview'
@@ -44,7 +45,7 @@ export const InvestigationDetailPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/investigations')}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#263449] bg-[#101722] px-3 py-1.5 text-xs font-medium text-[#91A0B5] hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE7E9] bg-white px-3 py-1.5 text-xs font-medium text-[#64757A] hover:text-[#121D20] transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Investigations
@@ -59,27 +60,18 @@ export const InvestigationDetailPage: React.FC = () => {
       />
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1.5 border-b border-[#263449] pb-3" role="tablist">
-        {TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab}
-            onClick={() => setActiveTab(tab)}
-            className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors ${
-              activeTab === tab
-                ? 'bg-[#168BFF] text-white'
-                : 'bg-[#101722] text-[#91A0B5] hover:bg-[#151F2D] hover:text-white'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
+      <div className="border-b border-[#DCE7E9] pb-3">
+        <GlideTabs
+          items={TABS}
+          value={activeTab}
+          onChange={setActiveTab}
+          layoutId="investigation-detail-tab-pill"
+          ariaLabel="Investigation workspace sections"
+        />
       </div>
 
       {/* Tab Content */}
-      <div className="rounded-xl border border-[#263449] bg-[#101722] p-6">
+      <div className="rounded-xl border border-[#DCE7E9] bg-white p-6 shadow-xs">
         {activeTab === 'Overview' && (
           <EmptyState
             icon={SearchCode}

@@ -4,6 +4,7 @@ import { FileDiff, Search, Check, X, RotateCcw, GitCompare } from 'lucide-react'
 import { PageHeader } from '../../components/common/PageHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { ProgressActionButton, type ActionProgressState } from '../../components/interactions/ProgressActionButton';
 import { useToast } from '../../hooks/useToast';
 
 export const PatchesPage: React.FC = () => {
@@ -12,6 +13,7 @@ export const PatchesPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [beforeCode, setBeforeCode] = useState('');
   const [afterCode, setAfterCode] = useState('');
+  const [submitState, setSubmitState] = useState<ActionProgressState>('idle');
 
   const handlePatchAction = (actionName: string) => {
     addToast({
@@ -38,13 +40,19 @@ export const PatchesPage: React.FC = () => {
               <GitCompare className="h-3.5 w-3.5 text-[#168BFF]" />
               Compare Versions
             </button>
-            <button
-              type="button"
-              onClick={() => handlePatchAction('Submit Patch')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0866D9]"
-            >
-              Submit Patch
-            </button>
+            <ProgressActionButton
+              state={submitState}
+              idleLabel="Submit Patch"
+              loadingLabel="Checking Backend..."
+              errorLabel="Backend Required"
+              onClick={() => {
+                setSubmitState('loading');
+                setTimeout(() => {
+                  setSubmitState('error');
+                  handlePatchAction('Submit Patch');
+                }, 450);
+              }}
+            />
           </div>
         }
       />
@@ -96,14 +104,14 @@ export const PatchesPage: React.FC = () => {
         {/* Center: Before & After Monaco Editors */}
         <div className="space-y-4 lg:col-span-9">
           <div className="grid gap-4 lg:grid-cols-2">
-            <div className="overflow-hidden rounded-xl border border-[#263449] bg-[#101722]">
-              <div className="border-b border-[#263449] bg-[#151F2D] px-4 py-2 text-xs font-medium text-[#91A0B5]">
+            <div className="overflow-hidden rounded-xl border border-[#DCE7E9] bg-white shadow-xs">
+              <div className="border-b border-[#DCE7E9] bg-[#F5F9FA] px-4 py-2 text-xs font-medium text-[#64757A]">
                 Before (Original)
               </div>
               <Editor
                 height="320px"
                 defaultLanguage="typescript"
-                theme="vs-dark"
+                theme="light"
                 value={beforeCode}
                 onChange={(val) => setBeforeCode(val ?? '')}
                 options={{
@@ -114,14 +122,14 @@ export const PatchesPage: React.FC = () => {
               />
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[#263449] bg-[#101722]">
-              <div className="border-b border-[#263449] bg-[#151F2D] px-4 py-2 text-xs font-medium text-[#91A0B5]">
+            <div className="overflow-hidden rounded-xl border border-[#DCE7E9] bg-white shadow-xs">
+              <div className="border-b border-[#DCE7E9] bg-[#F5F9FA] px-4 py-2 text-xs font-medium text-[#64757A]">
                 After (Proposed Patch)
               </div>
               <Editor
                 height="320px"
                 defaultLanguage="typescript"
-                theme="vs-dark"
+                theme="light"
                 value={afterCode}
                 onChange={(val) => setAfterCode(val ?? '')}
                 options={{

@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { FolderGit2, Plus, Search, Settings2, GitBranch } from 'lucide-react';
+import { FolderGit2, Plus, Settings2, GitBranch } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Modal } from '../../components/common/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { MagneticButton } from '../../components/interactions/MagneticButton';
+import { ExpandableSearch } from '../../components/interactions/ExpandableSearch';
+import { HoldToConfirm } from '../../components/interactions/HoldToConfirm';
 import { useToast } from '../../hooks/useToast';
 import type { Project } from '../../types/chronyx';
 
@@ -77,29 +80,24 @@ export const ProjectsPage: React.FC = () => {
         title="Projects"
         description="Configure repository targets, language profiles, and project-level investigation settings."
         actions={
-          <button
+          <MagneticButton
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#168BFF] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#0866D9] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#24D2E9] px-3.5 py-2 text-xs font-semibold text-[#121D20] hover:bg-[#1EC0D6] transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Project
-          </button>
+          </MagneticButton>
         }
       />
 
       {/* Search & Filter Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative max-w-sm flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#91A0B5]" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search projects by name or repository URL..."
-            className="w-full rounded-lg border border-[#263449] bg-[#101722] py-2 pl-9 pr-3 text-xs text-white placeholder-[#91A0B5]/70 focus:border-[#168BFF] focus:outline-none"
-          />
-        </div>
+        <ExpandableSearch
+          value={search}
+          onChange={setSearch}
+          placeholder="Search projects by name or repository URL..."
+        />
         <StatusBadge label={`${projects.length} Configured Locally`} variant="neutral" />
       </div>
 
@@ -123,20 +121,20 @@ export const ProjectsPage: React.FC = () => {
                 onClick={() => setSelectedProject(project)}
                 className={`w-full rounded-xl border p-4 text-left transition-colors ${
                   selectedProject?.id === project.id
-                    ? 'border-[#168BFF] bg-[#151F2D]'
-                    : 'border-[#263449] bg-[#101722] hover:border-[#364966]'
+                    ? 'border-[#24D2E9] bg-[#E9F9FB]'
+                    : 'border-[#DCE7E9] bg-white hover:border-[#24D2E9]/60'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-semibold text-white">{project.name}</h3>
-                    <p className="mt-1 font-mono text-xs text-[#91A0B5] break-all">
+                    <h3 className="text-sm font-semibold text-[#121D20]">{project.name}</h3>
+                    <p className="mt-1 font-mono text-xs text-[#64757A] break-all">
                       {project.repositoryUrl}
                     </p>
                   </div>
                   <StatusBadge label="Pending Backend" variant="warning" />
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-[#91A0B5]">
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-[#64757A]">
                   <span>Language: {project.language}</span>
                   <span>•</span>
                   <span>Framework: {project.framework}</span>
@@ -151,41 +149,54 @@ export const ProjectsPage: React.FC = () => {
           </div>
 
           {/* Project Detail Layout */}
-          <div className="rounded-xl border border-[#263449] bg-[#101722] p-5 lg:col-span-5">
+          <div className="rounded-xl border border-[#DCE7E9] bg-white p-5 lg:col-span-5 shadow-xs">
             {selectedProject ? (
               <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-[#263449] pb-3">
+                <div className="flex items-center justify-between border-b border-[#DCE7E9] pb-3">
                   <div className="flex items-center gap-2">
-                    <Settings2 className="h-4 w-4 text-[#168BFF]" />
-                    <h2 className="text-sm font-semibold text-white">Project Configuration</h2>
+                    <Settings2 className="h-4 w-4 text-[#3C5BE7]" />
+                    <h2 className="text-sm font-semibold text-[#121D20]">Project Configuration</h2>
                   </div>
                   <StatusBadge label="Local Draft" />
                 </div>
                 <dl className="space-y-3 text-xs">
                   <div>
-                    <dt className="text-[#91A0B5]">Project Name</dt>
-                    <dd className="mt-0.5 font-medium text-white">{selectedProject.name}</dd>
+                    <dt className="text-[#64757A]">Project Name</dt>
+                    <dd className="mt-0.5 font-medium text-[#121D20]">{selectedProject.name}</dd>
                   </div>
                   <div>
-                    <dt className="text-[#91A0B5]">Repository URL</dt>
-                    <dd className="mt-0.5 font-mono text-white break-all">
+                    <dt className="text-[#64757A]">Repository URL</dt>
+                    <dd className="mt-0.5 font-mono text-[#121D20] break-all">
                       {selectedProject.repositoryUrl}
                     </dd>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <dt className="text-[#91A0B5]">Language</dt>
-                      <dd className="mt-0.5 font-medium text-white">{selectedProject.language}</dd>
+                      <dt className="text-[#64757A]">Language</dt>
+                      <dd className="mt-0.5 font-medium text-[#121D20]">{selectedProject.language}</dd>
                     </div>
                     <div>
-                      <dt className="text-[#91A0B5]">Framework</dt>
-                      <dd className="mt-0.5 font-medium text-white">{selectedProject.framework}</dd>
+                      <dt className="text-[#64757A]">Framework</dt>
+                      <dd className="mt-0.5 font-medium text-[#121D20]">{selectedProject.framework}</dd>
                     </div>
                   </div>
                 </dl>
-                <div className="rounded-lg border border-[#263449] bg-[#080B12] p-3 text-xs text-[#91A0B5]">
-                  Repository connection and automated analysis require an active Chronyx backend
+                <div className="rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] p-3 text-xs text-[#64757A]">
+                  Repository connection and automated analysis require an active Null Force backend
                   service.
+                </div>
+                <div className="pt-2">
+                  <HoldToConfirm
+                    label="Remove Local Draft"
+                    onConfirm={() => {
+                      setProjects((prev) => prev.filter((p) => p.id !== selectedProject.id));
+                      setSelectedProject(null);
+                      addToast({
+                        title: 'Local project draft removed',
+                        variant: 'info',
+                      });
+                    }}
+                  />
                 </div>
               </div>
             ) : (
@@ -209,36 +220,36 @@ export const ProjectsPage: React.FC = () => {
       >
         <form onSubmit={handleAddProject} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-white">Project Name</label>
+            <label className="block text-xs font-medium text-[#121D20]">Project Name</label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. core-payment-service"
-              className="mt-1.5 w-full rounded-lg border border-[#263449] bg-[#080B12] px-3 py-2 text-xs text-white placeholder-[#91A0B5]/60 focus:border-[#168BFF] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] px-3 py-2 text-xs text-[#121D20] placeholder-[#64757A]/60 focus:border-[#24D2E9] focus:outline-none"
             />
-            {errors.name && <p className="mt-1 text-[11px] text-amber-400">{errors.name}</p>}
+            {errors.name && <p className="mt-1 text-[11px] text-[#D46879]">{errors.name}</p>}
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-white">Repository URL</label>
+            <label className="block text-xs font-medium text-[#121D20]">Repository URL</label>
             <input
               type="text"
               value={repoUrl}
               onChange={(e) => setRepoUrl(e.target.value)}
               placeholder="https://github.com/organization/repository"
-              className="mt-1.5 w-full rounded-lg border border-[#263449] bg-[#080B12] px-3 py-2 text-xs font-mono text-white placeholder-[#91A0B5]/60 focus:border-[#168BFF] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] px-3 py-2 text-xs font-mono text-[#121D20] placeholder-[#64757A]/60 focus:border-[#24D2E9] focus:outline-none"
             />
-            {errors.repoUrl && <p className="mt-1 text-[11px] text-amber-400">{errors.repoUrl}</p>}
+            {errors.repoUrl && <p className="mt-1 text-[11px] text-[#D46879]">{errors.repoUrl}</p>}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-white">Programming Language</label>
+              <label className="block text-xs font-medium text-[#121D20]">Programming Language</label>
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#263449] bg-[#080B12] px-3 py-2 text-xs text-white focus:border-[#168BFF] focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] px-3 py-2 text-xs text-[#121D20] focus:border-[#24D2E9] focus:outline-none"
               >
                 {LANGUAGES.map((lang) => (
                   <option key={lang} value={lang}>
@@ -248,11 +259,11 @@ export const ProjectsPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-white">Framework</label>
+              <label className="block text-xs font-medium text-[#121D20]">Framework</label>
               <select
                 value={framework}
                 onChange={(e) => setFramework(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#263449] bg-[#080B12] px-3 py-2 text-xs text-white focus:border-[#168BFF] focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] px-3 py-2 text-xs text-[#121D20] focus:border-[#24D2E9] focus:outline-none"
               >
                 {FRAMEWORKS.map((fw) => (
                   <option key={fw} value={fw}>
@@ -264,13 +275,13 @@ export const ProjectsPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-white">Default Branch</label>
+            <label className="block text-xs font-medium text-[#121D20]">Default Branch</label>
             <input
               type="text"
               value={defaultBranch}
               onChange={(e) => setDefaultBranch(e.target.value)}
               placeholder="main"
-              className="mt-1.5 w-full rounded-lg border border-[#263449] bg-[#080B12] px-3 py-2 text-xs font-mono text-white focus:border-[#168BFF] focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-[#DCE7E9] bg-[#F5F9FA] px-3 py-2 text-xs font-mono text-[#121D20] focus:border-[#24D2E9] focus:outline-none"
             />
           </div>
 
@@ -278,13 +289,13 @@ export const ProjectsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-lg border border-[#263449] bg-[#151F2D] px-4 py-2 text-xs font-medium text-[#91A0B5] hover:text-white transition-colors"
+              className="rounded-lg border border-[#DCE7E9] bg-white px-4 py-2 text-xs font-medium text-[#64757A] hover:text-[#121D20] transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-[#168BFF] px-4 py-2 text-xs font-medium text-white hover:bg-[#0866D9] transition-colors"
+              className="rounded-lg bg-[#24D2E9] px-4 py-2 text-xs font-semibold text-[#121D20] hover:bg-[#1EC0D6] transition-colors"
             >
               Save Configuration
             </button>

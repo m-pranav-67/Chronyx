@@ -5,8 +5,10 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
+from app.core.database import InventoryStore, get_inventory_store
 from app.incidents.storage import IncidentStorage, get_incident_storage
 from app.rca.investigation_storage import InvestigationStorage, get_investigation_storage
+from app.remediation.impact_analyzer import ImpactAnalyzer
 from app.remediation.models import (
     RecommendationCollection,
     RecommendationStatus,
@@ -17,6 +19,8 @@ from app.remediation.recommendation_storage import (
     RecommendationStorage,
     get_recommendation_storage,
 )
+from app.remediation.risk_engine import RiskEngine, RiskStorage, get_risk_storage
+from app.remediation.risk_models import RiskAssessment, RiskLevel
 from app.telemetry.query_service import PaginatedResponse
 
 router = APIRouter(prefix="/remediation", tags=["remediation"])
@@ -104,3 +108,67 @@ def get_recommendation(
             detail=f"Recommendation '{recommendation_id}' not found.",
         )
     return rec
+
+
+def get_risk_engine(
+    risk_storage: RiskStorage = Depends(get_risk_storage),
+    inventory_store: InventoryStore = Depends(get_inventory_store),
+) -> RiskEngine:
+    """FastAPI dependency provider for RiskEngine."""
+    return RiskEngine(storage=risk_storage, impact_analyzer=ImpactAnalyzer(inventory_store))
+
+
+@router.post(
+    "/recommendations/{recommendation_id}/assess-risk",
+    response_model=RiskAssessment,
+    status_code=status.HTTP_201_CREATED,
+)
+def assess_recommendation_risk(
+    recommendation_id: str,
+    rec_storage: RecommendationStorage = Depends(get_recommendation_storage),
+    risk_engine: RiskEngine = Depends(get_risk_engine),
+) -> RiskAssessment:
+    """Assess risk and dependency impact for a remediation recommendation."""
+    rec = rec_storage.get_recommendation(recommendation_id)
+    if rec is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Recommendation '{recommendation_id}' not found.",
+        )
+    return risk_engine.assess(rec)
+
+
+@router.get("/recommendations/{recommendation_id}/risk", response_model=RiskAssessment)
+def get_recommendation_risk(
+    recommendation_id: str,
+    risk_storage: RiskStorage = Depends(get_risk_storage),
+) -> RiskAssessment:
+    """Retrieve persisted risk assessment for a recommendation."""
+    assessment = risk_storage.get_by_recommendation(recommendation_id)
+    if assessment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Risk assessment for '{recommendation_id}' not found.",
+        )
+    return assessment
+
+
+@router.get("/risk-assessments", response_model=PaginatedResponse[RiskAssessment])
+def list_risk_assessments(
+    incident_id: Optional[str] = None,
+    risk_level: Optional[RiskLevel] = None,
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    risk_storage: RiskStorage = Depends(get_risk_storage),
+) -> PaginatedResponse[RiskAssessment]:
+    """List persisted risk assessments with filtering and pagination."""
+    items, has_more = risk_storage.list_assessments(
+        incident_id=incident_id, risk_level=risk_level, limit=limit, offset=offset
+    )
+    return PaginatedResponse(
+        items=items,
+        limit=limit,
+        offset=offset,
+        returned_count=len(items),
+        has_more=has_more,
+    )

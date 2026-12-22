@@ -1,6 +1,6 @@
 """Remediation recommendation API endpoints (Phase 4, M1)."""
 
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
@@ -8,6 +8,22 @@ from pydantic import BaseModel
 from app.core.database import InventoryStore, get_inventory_store
 from app.incidents.storage import IncidentStorage, get_incident_storage
 from app.rca.investigation_storage import InvestigationStorage, get_investigation_storage
+from app.remediation.approval_models import (
+    ApprovalAuditEvent,
+    ApprovalRequest,
+    ApprovalStatus,
+    ApproveDecisionRequest,
+    AuthorizationResult,
+    CancelApprovalRequest,
+    CreateApprovalRequest,
+    RejectDecisionRequest,
+)
+from app.remediation.approval_service import (
+    ApprovalConflictError,
+    ApprovalNotFoundError,
+    ApprovalService,
+)
+from app.remediation.approval_storage import ApprovalStorage, get_approval_storage
 from app.remediation.impact_analyzer import ImpactAnalyzer
 from app.remediation.models import (
     RecommendationCollection,
@@ -95,6 +111,156 @@ def list_recommendations(
     )
 
 
+def get_approval_service(
+    approval_storage: ApprovalStorage = Depends(get_approval_storage),
+    rec_storage: RecommendationStorage = Depends(get_recommendation_storage),
+    risk_storage: RiskStorage = Depends(get_risk_storage),
+) -> ApprovalService:
+    """FastAPI dependency provider for ApprovalService."""
+    return ApprovalService(
+        approval_storage=approval_storage,
+        rec_storage=rec_storage,
+        risk_storage=risk_storage,
+    )
+
+
+@router.post("/approvals", response_model=ApprovalRequest, status_code=status.HTTP_201_CREATED)
+def create_approval_request(
+    payload: CreateApprovalRequest,
+    service: ApprovalService = Depends(get_approval_service),
+) -> ApprovalRequest:
+    """Create a pending human approval request for a recommendation."""
+    try:
+        return service.create_approval(
+            recommendation_id=payload.recommendation_id,
+            requested_by=payload.requested_by,
+            ttl_minutes=payload.ttl_minutes,
+        )
+    except ApprovalNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ApprovalConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/approvals", response_model=PaginatedResponse[ApprovalRequest])
+def list_approvals(
+    recommendation_id: Optional[str] = None,
+    apr_status: Optional[ApprovalStatus] = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    storage: ApprovalStorage = Depends(get_approval_storage),
+) -> PaginatedResponse[ApprovalRequest]:
+    """List approval requests with filtering and pagination."""
+    items, has_more = storage.list_approvals(
+        recommendation_id=recommendation_id,
+        status=apr_status.value if apr_status else None,
+        limit=limit,
+        offset=offset,
+    )
+    return PaginatedResponse(
+        items=items,
+        limit=limit,
+        offset=offset,
+        returned_count=len(items),
+        has_more=has_more,
+    )
+
+
+@router.get("/approvals/{approval_id}", response_model=ApprovalRequest)
+def get_approval(
+    approval_id: str,
+    storage: ApprovalStorage = Depends(get_approval_storage),
+) -> ApprovalRequest:
+    """Retrieve an approval request by ID."""
+    req = storage.get_approval(approval_id)
+    if req is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Approval '{approval_id}' not found.",
+        )
+    return req
+
+
+@router.post("/approvals/{approval_id}/approve", response_model=ApprovalRequest)
+def approve_request(
+    approval_id: str,
+    payload: ApproveDecisionRequest,
+    service: ApprovalService = Depends(get_approval_service),
+) -> ApprovalRequest:
+    """Record an explicit human approval decision."""
+    try:
+        return service.approve(
+            approval_id=approval_id,
+            decision_by=payload.decision_by,
+            reason=payload.reason,
+        )
+    except ApprovalNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ApprovalConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post("/approvals/{approval_id}/reject", response_model=ApprovalRequest)
+def reject_request(
+    approval_id: str,
+    payload: RejectDecisionRequest,
+    service: ApprovalService = Depends(get_approval_service),
+) -> ApprovalRequest:
+    """Record an explicit human rejection decision."""
+    try:
+        return service.reject(
+            approval_id=approval_id,
+            decision_by=payload.decision_by,
+            reason=payload.reason,
+        )
+    except ApprovalNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ApprovalConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post("/approvals/{approval_id}/cancel", response_model=ApprovalRequest)
+def cancel_request(
+    approval_id: str,
+    payload: CancelApprovalRequest,
+    service: ApprovalService = Depends(get_approval_service),
+) -> ApprovalRequest:
+    """Cancel a pending approval request."""
+    try:
+        return service.cancel(
+            approval_id=approval_id,
+            actor=payload.actor,
+            reason=payload.reason,
+        )
+    except ApprovalNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ApprovalConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/approvals/{approval_id}/audit", response_model=List[ApprovalAuditEvent])
+def get_approval_audit(
+    approval_id: str,
+    storage: ApprovalStorage = Depends(get_approval_storage),
+) -> List[ApprovalAuditEvent]:
+    """Retrieve append-only audit history for an approval request."""
+    if storage.get_approval(approval_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Approval '{approval_id}' not found.",
+        )
+    return storage.get_audit_history(approval_id)
+
+
+@router.get("/recommendations/{recommendation_id}/authorization", response_model=AuthorizationResult)
+def check_recommendation_authorization(
+    recommendation_id: str,
+    service: ApprovalService = Depends(get_approval_service),
+) -> AuthorizationResult:
+    """Check whether a recommendation has valid human authorization."""
+    return service.check_authorization(recommendation_id)
+
+
 @router.get("/recommendations/{recommendation_id}", response_model=RemediationRecommendation)
 def get_recommendation(
     recommendation_id: str,
@@ -172,3 +338,153 @@ def list_risk_assessments(
         returned_count=len(items),
         has_more=has_more,
     )
+
+
+def get_approval_service(
+    approval_storage: ApprovalStorage = Depends(get_approval_storage),
+    rec_storage: RecommendationStorage = Depends(get_recommendation_storage),
+    risk_storage: RiskStorage = Depends(get_risk_storage),
+) -> ApprovalService:
+    """FastAPI dependency provider for ApprovalService."""
+    return ApprovalService(
+        approval_storage=approval_storage,
+        rec_storage=rec_storage,
+        risk_storage=risk_storage,
+    )
+
+
+@router.post("/approvals", response_model=ApprovalRequest, status_code=status.HTTP_201_CREATED)
+def create_approval_request(
+    payload: CreateApprovalRequest,
+    service: ApprovalService = Depends(get_approval_service),
+) -> ApprovalRequest:
+    """Create a pending human approval request for a recommendation."""
+    try:
+        return service.create_approval(
+            recommendation_id=payload.recommendation_id,
+            requested_by=payload.requested_by,
+            ttl_minutes=payload.ttl_minutes,
+        )
+    except ApprovalNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ApprovalConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/approvals", response_model=PaginatedResponse[ApprovalRequest])
+def list_approvals(
+    recommendation_id: Optional[str] = None,
+    apr_status: Optional[ApprovalStatus] = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    storage: ApprovalStorage = Depends(get_approval_storage),
+) -> PaginatedResponse[ApprovalRequest]:
+    """List approval requests with filtering and pagination."""
+    items, has_more = storage.list_approvals(
+        recommendation_id=recommendation_id,
+        status=apr_status.value if apr_status else None,
+        limit=limit,
+        offset=offset,
+    )
+    return PaginatedResponse(
+        items=items,
+        limit=limit,
+        offset=offset,
+        returned_count=len(items),
+        has_more=has_more,
+    )
+
+
+@router.get("/approvals/{approval_id}", response_model=ApprovalRequest)
+def get_approval(
+    approval_id: str,
+    storage: ApprovalStorage = Depends(get_approval_storage),
+) -> ApprovalRequest:
+    """Retrieve an approval request by ID."""
+    req = storage.get_approval(approval_id)
+    if req is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Approval '{approval_id}' not found.",
+        )
+    return req
+
+
+@router.post("/approvals/{approval_id}/approve", response_model=ApprovalRequest)
+def approve_request(
+    approval_id: str,
+    payload: ApproveDecisionRequest,
+    service: ApprovalService = Depends(get_approval_service),
+) -> ApprovalRequest:
+    """Record an explicit human approval decision."""
+    try:
+        return service.approve(
+            approval_id=approval_id,
+            decision_by=payload.decision_by,
+            reason=payload.reason,
+        )
+    except ApprovalNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ApprovalConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post("/approvals/{approval_id}/reject", response_model=ApprovalRequest)
+def reject_request(
+    approval_id: str,
+    payload: RejectDecisionRequest,
+    service: ApprovalService = Depends(get_approval_service),
+) -> ApprovalRequest:
+    """Record an explicit human rejection decision."""
+    try:
+        return service.reject(
+            approval_id=approval_id,
+            decision_by=payload.decision_by,
+            reason=payload.reason,
+        )
+    except ApprovalNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ApprovalConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.post("/approvals/{approval_id}/cancel", response_model=ApprovalRequest)
+def cancel_request(
+    approval_id: str,
+    payload: CancelApprovalRequest,
+    service: ApprovalService = Depends(get_approval_service),
+) -> ApprovalRequest:
+    """Cancel a pending approval request."""
+    try:
+        return service.cancel(
+            approval_id=approval_id,
+            actor=payload.actor,
+            reason=payload.reason,
+        )
+    except ApprovalNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ApprovalConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.get("/approvals/{approval_id}/audit", response_model=List[ApprovalAuditEvent])
+def get_approval_audit(
+    approval_id: str,
+    storage: ApprovalStorage = Depends(get_approval_storage),
+) -> List[ApprovalAuditEvent]:
+    """Retrieve append-only audit history for an approval request."""
+    if storage.get_approval(approval_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Approval '{approval_id}' not found.",
+        )
+    return storage.get_audit_history(approval_id)
+
+
+@router.get("/recommendations/{recommendation_id}/authorization", response_model=AuthorizationResult)
+def check_recommendation_authorization(
+    recommendation_id: str,
+    service: ApprovalService = Depends(get_approval_service),
+) -> AuthorizationResult:
+    """Check whether a recommendation has valid human authorization."""
+    return service.check_authorization(recommendation_id)

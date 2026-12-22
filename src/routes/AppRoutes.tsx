@@ -4,6 +4,7 @@ import { AppShell } from '../components/layout/AppShell';
 import { LandingPage } from '../pages/Landing/LandingPage';
 import { DashboardPage } from '../pages/Dashboard/DashboardPage';
 import { ProjectsPage } from '../pages/Projects/ProjectsPage';
+import { IncidentsPage } from '../pages/Incidents/IncidentsPage';
 import { InvestigationsPage } from '../pages/Investigations/InvestigationsPage';
 import { InvestigationDetailPage } from '../pages/Investigations/InvestigationDetailPage';
 import { TracesPage } from '../pages/Traces/TracesPage';
@@ -23,6 +24,7 @@ export const AppRoutes: React.FC = () => {
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/investigations" element={<InvestigationsPage />} />
           <Route path="/investigations/:id" element={<InvestigationDetailPage />} />
           <Route path="/traces" element={<TracesPage />} />

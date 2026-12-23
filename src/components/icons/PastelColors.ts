@@ -1,8 +1,8 @@
-export const CORPORATE_GLYPH_PALETTE = {
-  crimson: '#DC143C',
-  blue: '#3B82F6',
-  white: '#FFFFFF',
-  slate: '#CBD5E1',
+export const CYBERNETIC_GLYPH_PALETTE = {
+  gold: '#D8B83F',
+  silver: '#C5C8C4',
+  crimson: '#B51F3A',
+  steel: '#8A929A',
 } as const;
 
 export type GlyphSemantic =
@@ -20,16 +20,16 @@ export type GlyphSemantic =
   | 'neutral';
 
 export const SEMANTIC_GLYPH_COLOR: Record<GlyphSemantic, string> = {
-  repository: CORPORATE_GLYPH_PALETTE.blue,
-  investigation: CORPORATE_GLYPH_PALETTE.crimson,
-  verification: CORPORATE_GLYPH_PALETTE.blue,
-  trace: CORPORATE_GLYPH_PALETTE.blue,
-  error: CORPORATE_GLYPH_PALETTE.crimson,
-  warning: CORPORATE_GLYPH_PALETTE.crimson,
-  success: CORPORATE_GLYPH_PALETTE.blue,
-  settings: CORPORATE_GLYPH_PALETTE.slate,
-  security: CORPORATE_GLYPH_PALETTE.blue,
-  analytics: CORPORATE_GLYPH_PALETTE.crimson,
-  search: CORPORATE_GLYPH_PALETTE.blue,
-  neutral: CORPORATE_GLYPH_PALETTE.white,
+  repository: CYBERNETIC_GLYPH_PALETTE.silver,
+  investigation: CYBERNETIC_GLYPH_PALETTE.gold,
+  verification: CYBERNETIC_GLYPH_PALETTE.gold,
+  trace: CYBERNETIC_GLYPH_PALETTE.silver,
+  error: CYBERNETIC_GLYPH_PALETTE.crimson,
+  warning: CYBERNETIC_GLYPH_PALETTE.gold,
+  success: CYBERNETIC_GLYPH_PALETTE.gold,
+  settings: CYBERNETIC_GLYPH_PALETTE.steel,
+  security: CYBERNETIC_GLYPH_PALETTE.silver,
+  analytics: CYBERNETIC_GLYPH_PALETTE.gold,
+  search: CYBERNETIC_GLYPH_PALETTE.silver,
+  neutral: CYBERNETIC_GLYPH_PALETTE.silver,
 };

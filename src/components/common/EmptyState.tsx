@@ -28,26 +28,26 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 }) => {
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-xl border border-dashed border-[#243559] bg-[#0F172A]/80 text-center ${
+      className={`flex flex-col items-center justify-center rounded-xl border border-dashed border-[#3A4147] bg-[#17191C]/70 text-center ${
         compact ? 'px-6 py-8' : 'px-6 py-14'
       }`}
     >
-      <div className="mb-3.5 flex h-11 w-11 items-center justify-center rounded-lg border border-[#243559] bg-[#162038]">
+      <div className="mb-3.5 flex h-11 w-11 items-center justify-center rounded-lg border border-[#3A4147] bg-[#252B30]">
         {glyph ? (
           <GlyphIcon name={glyph} size={22} />
         ) : Icon ? (
-          <Icon className="h-5 w-5 text-[#3B82F6]" />
+          <Icon className="h-5 w-5 text-[#D8B83F]" />
         ) : null}
       </div>
-      <h3 className="text-sm font-semibold text-white">{title}</h3>
-      <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#CBD5E1]">{description}</p>
+      <h3 className="text-sm font-semibold text-[#F1F3F2]">{title}</h3>
+      <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#C5C8C4]">{description}</p>
       {(actionLabel || secondaryActionLabel) && (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           {actionLabel && onAction && (
             <button
               type="button"
               onClick={onAction}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#DC143C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#B91C1C] transition-colors focus:outline-none focus:ring-2 focus:ring-[#DC143C]/50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#D8B83F] px-3.5 py-2 text-xs font-semibold text-[#17191C] hover:bg-[#C7A832] transition-colors focus:outline-none focus:ring-2 focus:ring-[#D8B83F]/50"
             >
               {actionLabel}
             </button>
@@ -56,7 +56,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             <button
               type="button"
               onClick={onSecondaryAction}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#243559] bg-[#162038] px-3.5 py-2 text-xs font-medium text-[#CBD5E1] hover:text-white hover:border-[#3B82F6] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#3A4147] bg-[#252B30] px-3.5 py-2 text-xs font-medium text-[#C5C8C4] hover:text-white hover:border-[#D8B83F] transition-colors"
             >
               {secondaryActionLabel}
             </button>

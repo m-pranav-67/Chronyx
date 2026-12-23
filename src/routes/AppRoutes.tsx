@@ -1,7 +1,10 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { CurtainTransition } from '../components/motion/CurtainTransition';
 import { LandingPage } from '../pages/Landing/LandingPage';
+import { SignInPage } from '../pages/Auth/SignInPage';
+import { SignUpPage } from '../pages/Auth/SignUpPage';
 import { DashboardPage } from '../pages/Dashboard/DashboardPage';
 import { ProjectsPage } from '../pages/Projects/ProjectsPage';
 import { IncidentsPage } from '../pages/Incidents/IncidentsPage';
@@ -25,6 +28,7 @@ import { RecoveryPage } from '../pages/Remediation/RecoveryPage';
 export const AppRoutes: React.FC = () => {
   return (
     <BrowserRouter>
+<<<<<<< HEAD
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route element={<AppShell />}>
@@ -51,6 +55,30 @@ export const AppRoutes: React.FC = () => {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+=======
+      <CurtainTransition>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/signin" element={<SignInPage />} />
+          <Route path="/signup" element={<SignUpPage />} />
+          <Route element={<AppShell />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/investigations" element={<InvestigationsPage />} />
+            <Route path="/investigations/:id" element={<InvestigationDetailPage />} />
+            <Route path="/traces" element={<TracesPage />} />
+            <Route path="/evidence" element={<EvidencePage />} />
+            <Route path="/patches" element={<PatchesPage />} />
+            <Route path="/verification" element={<VerificationPage />} />
+            <Route path="/agents" element={<AgentsPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </CurtainTransition>
+>>>>>>> a05cbff (r)
     </BrowserRouter>
   );
 };

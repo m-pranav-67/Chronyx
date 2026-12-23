@@ -60,27 +60,55 @@ def approval_env(tmp_path: Path):
 
 
 def test_approval_lifecycle_and_authorization(approval_env) -> None:
-    client, _, _, _, _ = approval_env
+    from datetime import datetime, timezone
+    from app.api.auth import get_current_user
+    from app.auth.models import UserPublic, UserStatus
+    from app.auth.rbac import Role
 
-    # Create approval
+    client, _, _, _, _ = approval_env
+    now = datetime.now(timezone.utc)
+    op_user = UserPublic(
+        user_id="usr-alice",
+        username="sre-alice",
+        role=Role.OPERATOR,
+        is_admin=False,
+        status=UserStatus.ACTIVE,
+        created_at=now,
+        updated_at=now,
+    )
+    approver_user = UserPublic(
+        user_id="usr-bob",
+        username="lead-bob",
+        role=Role.APPROVER,
+        is_admin=False,
+        status=UserStatus.ACTIVE,
+        created_at=now,
+        updated_at=now,
+    )
+
+    # Create approval as OPERATOR
+    app.dependency_overrides[get_current_user] = lambda: op_user
     create_resp = client.post(
         "/api/v1/remediation/approvals",
         json={"recommendation_id": "rec-apr-1", "requested_by": "sre-alice", "ttl_minutes": 30},
     )
     assert create_resp.status_code == 201
     apr_id = create_resp.json()["approval_id"]
+    assert create_resp.json()["requested_by"] == "usr-alice"
 
     # Pending is NOT authorized
     auth_pending = client.get("/api/v1/remediation/recommendations/rec-apr-1/authorization").json()
     assert auth_pending["authorized"] is False
 
-    # Approve
+    # Approve as APPROVER (different user)
+    app.dependency_overrides[get_current_user] = lambda: approver_user
     apr_resp = client.post(
         f"/api/v1/remediation/approvals/{apr_id}/approve",
         json={"decision_by": "lead-bob", "reason": "Verified impact"},
     )
     assert apr_resp.status_code == 200
     assert apr_resp.json()["status"] == "APPROVED"
+    assert apr_resp.json()["decision_by"] == "usr-bob"
 
     # Now authorized
     auth_ok = client.get("/api/v1/remediation/recommendations/rec-apr-1/authorization").json()

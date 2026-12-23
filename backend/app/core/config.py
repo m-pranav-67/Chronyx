@@ -44,6 +44,35 @@ class Settings(BaseSettings):
         ge=100,
         description="Maximum retained records per telemetry table",
     )
+
+    # Authentication & session settings
+    auth_cookie_name: str = Field(
+        default="chronyx_session",
+        description="Name of the HttpOnly session cookie",
+    )
+    auth_session_ttl_minutes: int = Field(
+        default=480,
+        ge=5,
+        description="Session lifetime in minutes",
+    )
+    auth_cookie_secure: bool = Field(
+        default=False,
+        description="Set Secure flag on session cookie (enable in HTTPS production)",
+    )
+    auth_cookie_samesite: str = Field(
+        default="lax",
+        description="SameSite policy for session cookie",
+    )
+    auth_login_max_attempts: int = Field(
+        default=5,
+        ge=1,
+        description="Maximum failed login attempts before temporary throttling",
+    )
+    auth_login_window_seconds: int = Field(
+        default=300,
+        ge=10,
+        description="Sliding window in seconds for login throttling",
+    )
     telemetry_retention_hours: int = Field(
         default=24,
         ge=1,

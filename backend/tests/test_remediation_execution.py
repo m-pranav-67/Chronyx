@@ -71,6 +71,21 @@ def exec_env(tmp_path: Path):
 
 
 def test_simulation_execution_and_preflight_protections(exec_env) -> None:
+    from datetime import datetime, timezone
+    from app.api.auth import get_current_user
+    from app.auth.models import UserPublic, UserStatus
+    from app.auth.rbac import Role
+
+    now = datetime.now(timezone.utc)
+    app.dependency_overrides[get_current_user] = lambda: UserPublic(
+        user_id="usr-op",
+        username="sre-op",
+        role=Role.OPERATOR,
+        is_admin=False,
+        status=UserStatus.ACTIVE,
+        created_at=now,
+        updated_at=now,
+    )
     client, apr_svc, _, _ = exec_env
 
     # Unapproved recommendation cannot be queued

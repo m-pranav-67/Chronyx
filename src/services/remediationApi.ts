@@ -197,7 +197,21 @@ export interface RollbackRecord {
 }
 
 async function reqJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const resp = await fetch(`${API_BASE_URL}${path}`, init);
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const headers = new Headers(init?.headers);
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && typeof document !== 'undefined') {
+    const match = document.cookie
+      .split('; ')
+      .find((row) => row.startsWith('chronyx_csrf='));
+    if (match) {
+      headers.set('X-CSRF-Token', decodeURIComponent(match.split('=')[1] ?? ''));
+    }
+  }
+  const resp = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
   if (!resp.ok) {
     let detail = `Request failed (${resp.status})`;
     try {

@@ -1,6 +1,8 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { RequireAuth } from '../components/auth/RequireAuth';
+import { AuthProvider } from '../context/AuthContext';
 import { CurtainTransition } from '../components/motion/CurtainTransition';
 import { LandingPage } from '../pages/Landing/LandingPage';
 import { SignInPage } from '../pages/Auth/SignInPage';
@@ -27,13 +29,15 @@ import { RecoveryPage } from '../pages/Remediation/RecoveryPage';
 
 export const AppRoutes: React.FC = () => {
   return (
-    <BrowserRouter>
-      <CurtainTransition>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/signin" element={<SignInPage />} />
-          <Route path="/signup" element={<SignUpPage />} />
-          <Route element={<AppShell />}>
+    <AuthProvider>
+      <BrowserRouter>
+        <CurtainTransition>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/signin" element={<SignInPage />} />
+            <Route path="/signup" element={<SignUpPage />} />
+            <Route element={<RequireAuth />}>
+              <Route element={<AppShell />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/incidents" element={<IncidentsPage />} />
@@ -56,11 +60,13 @@ export const AppRoutes: React.FC = () => {
             <Route path="/remediation/approvals" element={<ApprovalsPage />} />
             <Route path="/remediation/executions" element={<ExecutionsPage />} />
             <Route path="/remediation/recovery" element={<RecoveryPage />} />
-            <Route path="/remediation/rollbacks" element={<RecoveryPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </CurtainTransition>
-    </BrowserRouter>
+              <Route path="/remediation/rollbacks" element={<RecoveryPage />} />
+            </Route>
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </CurtainTransition>
+      </BrowserRouter>
+    </AuthProvider>
   );
 };

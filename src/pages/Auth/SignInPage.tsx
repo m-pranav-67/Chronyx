@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { ChronyxLogo } from '../../components/common/ChronyxLogo';
-import { useToast } from '../../hooks/useToast';
 import { AnimatedPage } from '../../components/motion/AnimatedPage';
+import { useAuth } from '../../context/AuthContext';
 
 export const SignInPage: React.FC = () => {
   const navigate = useNavigate();
-  const { addToast } = useToast();
+  const location = useLocation();
+  const { login, isAuthenticated } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -15,31 +16,32 @@ export const SignInPage: React.FC = () => {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const from =
+    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ||
+    '/dashboard';
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(from, { replace: true });
+    }
+  }, [isAuthenticated, navigate, from]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     if (!email.trim() || !password.trim()) {
-      setError('Please enter both your email address and password.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Enter a valid email address.');
+      setError('Please enter both your username and password.');
       return;
     }
     setSubmitting(true);
-    setTimeout(() => {
+    try {
+      await login(email.trim(), password);
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid username or password.');
+    } finally {
       setSubmitting(false);
-      setError('Authentication service is not connected. Connect the FastAPI backend to sign in.');
-    }, 350);
-  };
-
-  const handleDemo = () => {
-    addToast({
-      title: 'Demo Session Requires Backend',
-      description: 'POST /api/auth/demo is ready for FastAPI integration. Opening workspace.',
-      variant: 'info',
-    });
-    navigate('/dashboard');
+    }
   };
 
   return (
@@ -84,19 +86,6 @@ export const SignInPage: React.FC = () => {
               <label htmlFor="signin-password" className="block text-xs font-medium text-[#173B3A]">
                 Password
               </label>
-              <button
-                type="button"
-                onClick={() =>
-                  addToast({
-                    title: 'Password Recovery',
-                    description: 'Password reset requires an active backend authentication service.',
-                    variant: 'info',
-                  })
-                }
-                className="text-[11px] font-medium text-[#173B3A] hover:underline"
-              >
-                Forgot password?
-              </button>
             </div>
             <div className="relative mt-1.5">
               <input
@@ -136,24 +125,6 @@ export const SignInPage: React.FC = () => {
             {submitting ? 'Signing In...' : 'Sign In'}
           </button>
         </form>
-
-        <div className="mt-4">
-          <button
-            type="button"
-            onClick={handleDemo}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#DCE1DA] bg-[#F6F5F0] py-2.5 text-xs font-medium text-[#173B3A] hover:border-[#173B3A] transition-colors"
-          >
-            Explore Demo
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <p className="mt-6 text-center text-xs text-[#26302E]/80">
-          Don&apos;t have an account?{' '}
-          <Link to="/signup" className="font-semibold text-[#173B3A] hover:underline">
-            Create account
-          </Link>
-        </p>
       </div>
     </AnimatedPage>
   );

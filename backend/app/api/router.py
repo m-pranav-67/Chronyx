@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 
+from app.api.auth import router as auth_router
 from app.api.discovery import router as discovery_router
 from app.api.graph import router as graph_router
 from app.api.incidents import router as incidents_router
@@ -14,6 +15,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import InventoryStore, get_inventory_store
 
 api_v1_router = APIRouter()
+api_v1_router.include_router(auth_router)
 api_v1_router.include_router(discovery_router)
 api_v1_router.include_router(graph_router)
 api_v1_router.include_router(telemetry_router)

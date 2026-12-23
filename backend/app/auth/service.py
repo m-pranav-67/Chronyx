@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 
 from app.auth.models import SessionRecord, UserPublic, UserRecord, UserStatus
+from app.auth.rbac import Role
 from app.auth.password import hash_password, verify_password
 from app.auth.storage import AuthStorage, hash_session_token
 
@@ -58,6 +59,7 @@ class AuthService:
             username=username.strip(),
             password_hash=hash_password(password),
             display_name=display_name or username.strip(),
+            role=Role.ADMIN,
             is_admin=True,
             status=UserStatus.ACTIVE,
             created_at=now,

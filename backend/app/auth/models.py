@@ -8,6 +8,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from app.auth.rbac import Role
+
 
 class UserStatus(str, Enum):
     ACTIVE = "ACTIVE"
@@ -19,6 +21,7 @@ class UserRecord(BaseModel):
     username: str = Field(min_length=2, max_length=64)
     password_hash: str
     display_name: Optional[str] = None
+    role: Role = Role.VIEWER
     is_admin: bool = False
     status: UserStatus = UserStatus.ACTIVE
     created_at: datetime
@@ -30,6 +33,7 @@ class UserPublic(BaseModel):
     user_id: str
     username: str
     display_name: Optional[str] = None
+    role: Role = Role.VIEWER
     is_admin: bool = False
     status: UserStatus
     created_at: datetime
@@ -42,7 +46,8 @@ class UserPublic(BaseModel):
             user_id=record.user_id,
             username=record.username,
             display_name=record.display_name,
-            is_admin=record.is_admin,
+            role=record.role,
+            is_admin=record.is_admin or record.role == Role.ADMIN,
             status=record.status,
             created_at=record.created_at,
             updated_at=record.updated_at,

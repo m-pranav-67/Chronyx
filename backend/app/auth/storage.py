@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 from app.auth.models import SessionRecord, UserRecord, UserStatus
+from app.auth.rbac import Role
 
 
 def hash_session_token(raw_token: str) -> str:
@@ -52,6 +53,7 @@ class AuthStorage:
                     username TEXT NOT NULL UNIQUE,
                     password_hash TEXT NOT NULL,
                     display_name TEXT,
+                    role TEXT NOT NULL DEFAULT 'VIEWER',
                     is_admin INTEGER NOT NULL DEFAULT 0,
                     status TEXT NOT NULL DEFAULT 'ACTIVE',
                     created_at TEXT NOT NULL,
@@ -84,6 +86,31 @@ class AuthStorage:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_id ON auth_sessions(user_id);"
             )
+            # Safe repeatable migration for existing auth_users tables
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(auth_users)").fetchall()
+            }
+            if "role" not in cols:
+                conn.execute(
+                    "ALTER TABLE auth_users ADD COLUMN role TEXT NOT NULL DEFAULT 'VIEWER';"
+                )
+            conn.execute(
+                "UPDATE auth_users SET role = 'ADMIN' WHERE is_admin = 1 AND role != 'ADMIN';"
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS auth_audit_events (
+                    event_id TEXT PRIMARY KEY,
+                    actor_user_id TEXT NOT NULL,
+                    target_user_id TEXT NOT NULL,
+                    operation TEXT NOT NULL,
+                    previous_value TEXT,
+                    new_value TEXT,
+                    timestamp TEXT NOT NULL
+                );
+                """
+            )
 
     def create_user(self, user: UserRecord) -> UserRecord:
         with self._connect() as conn:
@@ -91,15 +118,16 @@ class AuthStorage:
                 """
                 INSERT INTO auth_users (
                     user_id, username, password_hash, display_name,
-                    is_admin, status, created_at, updated_at, last_login_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    role, is_admin, status, created_at, updated_at, last_login_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user.user_id,
                     user.username,
                     user.password_hash,
                     user.display_name,
-                    1 if user.is_admin else 0,
+                    user.role.value,
+                    1 if (user.is_admin or user.role == Role.ADMIN) else 0,
                     user.status.value,
                     user.created_at.astimezone(timezone.utc).isoformat(),
                     user.updated_at.astimezone(timezone.utc).isoformat(),
@@ -179,14 +207,97 @@ class AuthStorage:
             )
             return cur.rowcount > 0
 
+    def list_users(self) -> list[UserRecord]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM auth_users ORDER BY created_at ASC"
+            ).fetchall()
+        return [self._row_to_user(r) for r in rows]
+
+    def count_active_admins(self) -> int:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM auth_users WHERE role = 'ADMIN' AND status = 'ACTIVE'"
+            ).fetchone()
+        return int(row["cnt"]) if row else 0
+
+    def update_user_fields(
+        self,
+        user_id: str,
+        *,
+        display_name: Optional[str] = None,
+        role: Optional[Role] = None,
+        status: Optional[UserStatus] = None,
+        updated_at: Optional[datetime] = None,
+    ) -> Optional[UserRecord]:
+        existing = self.get_user_by_id(user_id)
+        if existing is None:
+            return None
+        new_display = display_name if display_name is not None else existing.display_name
+        new_role = role if role is not None else existing.role
+        new_status = status if status is not None else existing.status
+        new_is_admin = 1 if new_role == Role.ADMIN else 0
+        ts = (updated_at or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE auth_users
+                SET display_name = ?, role = ?, is_admin = ?, status = ?, updated_at = ?
+                WHERE user_id = ?
+                """,
+                (new_display, new_role.value, new_is_admin, new_status.value, ts, user_id),
+            )
+        return self.get_user_by_id(user_id)
+
+    def record_audit_event(
+        self,
+        event_id: str,
+        actor_user_id: str,
+        target_user_id: str,
+        operation: str,
+        previous_value: Optional[str],
+        new_value: Optional[str],
+        timestamp: datetime,
+    ) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO auth_audit_events (
+                    event_id, actor_user_id, target_user_id, operation,
+                    previous_value, new_value, timestamp
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    event_id,
+                    actor_user_id,
+                    target_user_id,
+                    operation,
+                    previous_value,
+                    new_value,
+                    timestamp.astimezone(timezone.utc).isoformat(),
+                ),
+            )
+
+    def list_audit_events(self, limit: int = 100) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM auth_audit_events ORDER BY timestamp DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
     @staticmethod
     def _row_to_user(row: sqlite3.Row) -> UserRecord:
+        raw_role = row["role"] if "role" in row.keys() and row["role"] else (
+            "ADMIN" if row["is_admin"] else "VIEWER"
+        )
         return UserRecord(
             user_id=row["user_id"],
             username=row["username"],
             password_hash=row["password_hash"],
             display_name=row["display_name"],
-            is_admin=bool(row["is_admin"]),
+            role=Role(raw_role),
+            is_admin=bool(row["is_admin"]) or raw_role == "ADMIN",
             status=UserStatus(row["status"]),
             created_at=_parse_dt(row["created_at"]) or datetime.now(timezone.utc),
             updated_at=_parse_dt(row["updated_at"]) or datetime.now(timezone.utc),

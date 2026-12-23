@@ -28,34 +28,6 @@ import { RecoveryPage } from '../pages/Remediation/RecoveryPage';
 export const AppRoutes: React.FC = () => {
   return (
     <BrowserRouter>
-<<<<<<< HEAD
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/projects" element={<ProjectsPage />} />
-          <Route path="/incidents" element={<IncidentsPage />} />
-          <Route path="/investigations" element={<InvestigationsPage />} />
-          <Route path="/investigations/:id" element={<InvestigationDetailPage />} />
-          <Route path="/traces" element={<TracesPage />} />
-          <Route path="/evidence" element={<EvidencePage />} />
-          <Route path="/patches" element={<PatchesPage />} />
-          <Route path="/verification" element={<VerificationPage />} />
-          <Route path="/agents" element={<AgentsPage />} />
-          <Route path="/analytics" element={<AnalyticsPage />} />
-          <Route path="/reports" element={<ReportsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/remediation" element={<RemediationCenterPage />} />
-          <Route path="/remediation/recommendations" element={<RecommendationsPage />} />
-          <Route path="/remediation/recommendations/:recommendationId" element={<RecommendationDetailPage />} />
-          <Route path="/remediation/approvals" element={<ApprovalsPage />} />
-          <Route path="/remediation/executions" element={<ExecutionsPage />} />
-          <Route path="/remediation/recovery" element={<RecoveryPage />} />
-          <Route path="/remediation/rollbacks" element={<RecoveryPage />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-=======
       <CurtainTransition>
         <Routes>
           <Route path="/" element={<LandingPage />} />
@@ -64,6 +36,7 @@ export const AppRoutes: React.FC = () => {
           <Route element={<AppShell />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/incidents" element={<IncidentsPage />} />
             <Route path="/investigations" element={<InvestigationsPage />} />
             <Route path="/investigations/:id" element={<InvestigationDetailPage />} />
             <Route path="/traces" element={<TracesPage />} />
@@ -74,11 +47,20 @@ export const AppRoutes: React.FC = () => {
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/remediation" element={<RemediationCenterPage />} />
+            <Route path="/remediation/recommendations" element={<RecommendationsPage />} />
+            <Route
+              path="/remediation/recommendations/:recommendationId"
+              element={<RecommendationDetailPage />}
+            />
+            <Route path="/remediation/approvals" element={<ApprovalsPage />} />
+            <Route path="/remediation/executions" element={<ExecutionsPage />} />
+            <Route path="/remediation/recovery" element={<RecoveryPage />} />
+            <Route path="/remediation/rollbacks" element={<RecoveryPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </CurtainTransition>
->>>>>>> a05cbff (r)
     </BrowserRouter>
   );
 };

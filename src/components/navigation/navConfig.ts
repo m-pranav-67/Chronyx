@@ -8,22 +8,6 @@ export interface NavItem {
   keywords: string[];
 }
 
-<<<<<<< HEAD
-export const SIDEBAR_NAV_ITEMS: NavItem[] = [
-  { label: 'Overview', path: '/dashboard', glyph: 'dashboard' },
-  { label: 'Projects', path: '/projects', glyph: 'repository' },
-  { label: 'Incidents', path: '/incidents', glyph: 'investigation' },
-  { label: 'Investigations', path: '/investigations', glyph: 'investigation' },
-  { label: 'Remediation', path: '/remediation', glyph: 'patch' },
-  { label: 'Execution Traces', path: '/traces', glyph: 'trace' },
-  { label: 'Evidence Vault', path: '/evidence', glyph: 'evidence' },
-  { label: 'Patch Inspector', path: '/patches', glyph: 'patch' },
-  { label: 'Verification Centre', path: '/verification', glyph: 'verification' },
-  { label: 'Agent Workspace', path: '/agents', glyph: 'agent' },
-  { label: 'Analytics', path: '/analytics', glyph: 'analytics' },
-  { label: 'Reports', path: '/reports', glyph: 'report' },
-  { label: 'Settings', path: '/settings', glyph: 'settings' },
-=======
 export interface NavGroup {
   id: string;
   code: string;
@@ -59,11 +43,25 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     title: 'INVESTIGATION',
     items: [
       {
+        label: 'Incidents',
+        path: '/incidents',
+        glyph: 'investigation',
+        shortDesc: 'Active incidents',
+        keywords: ['incidents', 'alerts', 'outage', 'triage'],
+      },
+      {
         label: 'Investigations',
         path: '/investigations',
         glyph: 'investigation',
         shortDesc: 'Incident cases',
         keywords: ['bugs', 'failures', 'root cause', 'cases'],
+      },
+      {
+        label: 'Remediation',
+        path: '/remediation',
+        glyph: 'patch',
+        shortDesc: 'Recovery actions',
+        keywords: ['remediation', 'approvals', 'executions', 'rollback'],
       },
       {
         label: 'Execution Traces',
@@ -137,7 +135,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
->>>>>>> a05cbff (r)
 ];
 
 export const ALL_NAV_ITEMS: NavItem[] = SIDEBAR_NAV_GROUPS.flatMap((g) => g.items);
+export const SIDEBAR_NAV_ITEMS: NavItem[] = ALL_NAV_ITEMS;

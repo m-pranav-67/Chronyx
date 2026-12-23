@@ -177,3 +177,45 @@ def test_phase1_to_4_routers_require_authentication(sec_client):
     assert sec_client.get("/api/v1/remediation/executions").status_code == 401
     assert sec_client.get("/api/v1/remediation/recovery-verifications").status_code == 401
     assert sec_client.get("/api/v1/remediation/rollbacks").status_code == 401
+
+
+def test_viewer_read_access_and_role_boundaries(sec_client, sec_service):
+    sec_service.bootstrap_admin("m11_admin", "AdminPass!123")
+    sec_client.post(
+        "/api/v1/auth/login", json={"username": "m11_admin", "password": "AdminPass!123"}
+    )
+    admin_csrf = sec_client.cookies.get("chronyx_csrf")
+
+    sec_client.post(
+        "/api/v1/users",
+        headers={"X-CSRF-Token": admin_csrf},
+        json={"username": "m11_viewer", "password": "ViewerPass!1", "role": Role.VIEWER.value},
+    )
+
+    sec_client.post(
+        "/api/v1/auth/login", json={"username": "m11_viewer", "password": "ViewerPass!1"}
+    )
+    v_csrf = sec_client.cookies.get("chronyx_csrf")
+
+    # VIEWER can read permitted resources
+    assert sec_client.get("/api/v1/discovery/services").status_code == 200
+    assert sec_client.get("/api/v1/remediation/executions").status_code == 200
+    assert sec_client.get("/api/v1/remediation/recovery-verifications").status_code == 200
+    assert sec_client.get("/api/v1/remediation/rollbacks").status_code == 200
+
+    # VIEWER cannot perform mutations (403)
+    assert (
+        sec_client.post(
+            "/api/v1/remediation/approvals",
+            headers={"X-CSRF-Token": v_csrf},
+            json={"recommendation_id": "rec-1"},
+        ).status_code
+        == 403
+    )
+    assert (
+        sec_client.post(
+            "/api/v1/remediation/executions/exec-1/run",
+            headers={"X-CSRF-Token": v_csrf},
+        ).status_code
+        == 403
+    )

@@ -127,6 +127,11 @@ class ApprovalService:
                 f"Cannot approve request in status '{req.status.value}'."
             )
 
+        if decision_by.strip() == req.requested_by:
+            raise ApprovalConflictError(
+                "Requester cannot approve their own remediation request."
+            )
+
         rec = self.rec_storage.get_recommendation(req.recommendation_id)
         risk = self.risk_storage.get_by_recommendation(req.recommendation_id)
         if rec is None or risk is None:

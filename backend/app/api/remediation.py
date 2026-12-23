@@ -3,6 +3,10 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from app.api.auth import require_permissions
+from app.auth.models import UserPublic
+from app.auth.rbac import Permission
 from pydantic import BaseModel
 
 from app.api.telemetry import get_health_evaluator
@@ -145,13 +149,14 @@ def get_approval_service(
 @router.post("/approvals", response_model=ApprovalRequest, status_code=status.HTTP_201_CREATED)
 def create_approval_request(
     payload: CreateApprovalRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.APPROVALS_CREATE)),
     service: ApprovalService = Depends(get_approval_service),
 ) -> ApprovalRequest:
     """Create a pending human approval request for a recommendation."""
     try:
         return service.create_approval(
             recommendation_id=payload.recommendation_id,
-            requested_by=payload.requested_by,
+            requested_by=current_user.user_id,
             ttl_minutes=payload.ttl_minutes,
         )
     except ApprovalNotFoundError as exc:
@@ -203,13 +208,14 @@ def get_approval(
 def approve_request(
     approval_id: str,
     payload: ApproveDecisionRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.APPROVALS_DECIDE)),
     service: ApprovalService = Depends(get_approval_service),
 ) -> ApprovalRequest:
     """Record an explicit human approval decision."""
     try:
         return service.approve(
             approval_id=approval_id,
-            decision_by=payload.decision_by,
+            decision_by=current_user.user_id,
             reason=payload.reason,
         )
     except ApprovalNotFoundError as exc:
@@ -222,13 +228,14 @@ def approve_request(
 def reject_request(
     approval_id: str,
     payload: RejectDecisionRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.APPROVALS_DECIDE)),
     service: ApprovalService = Depends(get_approval_service),
 ) -> ApprovalRequest:
     """Record an explicit human rejection decision."""
     try:
         return service.reject(
             approval_id=approval_id,
-            decision_by=payload.decision_by,
+            decision_by=current_user.user_id,
             reason=payload.reason,
         )
     except ApprovalNotFoundError as exc:
@@ -241,13 +248,14 @@ def reject_request(
 def cancel_request(
     approval_id: str,
     payload: CancelApprovalRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.APPROVALS_DECIDE)),
     service: ApprovalService = Depends(get_approval_service),
 ) -> ApprovalRequest:
     """Cancel a pending approval request."""
     try:
         return service.cancel(
             approval_id=approval_id,
-            actor=payload.actor,
+            actor=current_user.user_id,
             reason=payload.reason,
         )
     except ApprovalNotFoundError as exc:
@@ -506,13 +514,14 @@ def get_approval_service(
 @router.post("/approvals", response_model=ApprovalRequest, status_code=status.HTTP_201_CREATED)
 def create_approval_request(
     payload: CreateApprovalRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.APPROVALS_CREATE)),
     service: ApprovalService = Depends(get_approval_service),
 ) -> ApprovalRequest:
     """Create a pending human approval request for a recommendation."""
     try:
         return service.create_approval(
             recommendation_id=payload.recommendation_id,
-            requested_by=payload.requested_by,
+            requested_by=current_user.user_id,
             ttl_minutes=payload.ttl_minutes,
         )
     except ApprovalNotFoundError as exc:
@@ -564,13 +573,14 @@ def get_approval(
 def approve_request(
     approval_id: str,
     payload: ApproveDecisionRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.APPROVALS_DECIDE)),
     service: ApprovalService = Depends(get_approval_service),
 ) -> ApprovalRequest:
     """Record an explicit human approval decision."""
     try:
         return service.approve(
             approval_id=approval_id,
-            decision_by=payload.decision_by,
+            decision_by=current_user.user_id,
             reason=payload.reason,
         )
     except ApprovalNotFoundError as exc:
@@ -583,13 +593,14 @@ def approve_request(
 def reject_request(
     approval_id: str,
     payload: RejectDecisionRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.APPROVALS_DECIDE)),
     service: ApprovalService = Depends(get_approval_service),
 ) -> ApprovalRequest:
     """Record an explicit human rejection decision."""
     try:
         return service.reject(
             approval_id=approval_id,
-            decision_by=payload.decision_by,
+            decision_by=current_user.user_id,
             reason=payload.reason,
         )
     except ApprovalNotFoundError as exc:
@@ -602,13 +613,14 @@ def reject_request(
 def cancel_request(
     approval_id: str,
     payload: CancelApprovalRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.APPROVALS_DECIDE)),
     service: ApprovalService = Depends(get_approval_service),
 ) -> ApprovalRequest:
     """Cancel a pending approval request."""
     try:
         return service.cancel(
             approval_id=approval_id,
-            actor=payload.actor,
+            actor=current_user.user_id,
             reason=payload.reason,
         )
     except ApprovalNotFoundError as exc:

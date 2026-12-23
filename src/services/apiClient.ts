@@ -390,8 +390,20 @@ async function requestJson<T>(
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const headers = new Headers(init?.headers);
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && typeof document !== 'undefined') {
+      const match = document.cookie
+        .split('; ')
+        .find((row) => row.startsWith('chronyx_csrf='));
+      if (match) {
+        headers.set('X-CSRF-Token', decodeURIComponent(match.split('=')[1] ?? ''));
+      }
+    }
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
+      headers,
+      credentials: 'include',
       signal: controller.signal,
     });
     if (!response.ok) {

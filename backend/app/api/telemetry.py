@@ -4,6 +4,9 @@ from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from app.api.auth import require_permissions
+from app.auth.rbac import Permission
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -25,7 +28,11 @@ from app.telemetry.query_service import (
 from app.telemetry.rules import HealthRules
 from app.telemetry.storage import TelemetryStorage, get_telemetry_storage
 
-router = APIRouter(prefix="/telemetry", tags=["telemetry"])
+router = APIRouter(
+    prefix="/telemetry",
+    tags=["telemetry"],
+    dependencies=[Depends(require_permissions(Permission.TELEMETRY_READ))],
+)
 
 
 class MetricsIngestRequest(BaseModel):

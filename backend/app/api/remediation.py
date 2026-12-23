@@ -61,7 +61,11 @@ from app.remediation.risk_engine import RiskEngine, RiskStorage, get_risk_storag
 from app.remediation.risk_models import RiskAssessment, RiskLevel
 from app.telemetry.query_service import PaginatedResponse
 
-router = APIRouter(prefix="/remediation", tags=["remediation"])
+router = APIRouter(
+    prefix="/remediation",
+    tags=["remediation"],
+    dependencies=[Depends(require_permissions(Permission.APPROVALS_READ))],
+)
 
 
 class GenerateRecommendationsRequest(BaseModel):

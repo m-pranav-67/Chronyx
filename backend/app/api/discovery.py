@@ -10,7 +10,14 @@ from app.discovery.inventory import normalize_inventory
 from app.discovery.parser import ConfigurationParseError, parse_yaml_config
 from app.schemas.service import Service
 
-router = APIRouter(prefix="/discovery", tags=["discovery"])
+from app.api.auth import require_permissions
+from app.auth.rbac import Permission
+
+router = APIRouter(
+    prefix="/discovery",
+    tags=["discovery"],
+    dependencies=[Depends(require_permissions(Permission.SERVICES_READ))],
+)
 
 
 class ParseConfigRequest(BaseModel):

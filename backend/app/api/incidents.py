@@ -4,6 +4,9 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.api.auth import require_permissions
+from app.auth.rbac import Permission
+
 from app.api.telemetry import get_health_evaluator
 from app.core.database import InventoryStore, get_inventory_store
 from app.incidents.detector import IncidentDetector
@@ -24,7 +27,11 @@ from app.incidents.storage import IncidentStorage, get_incident_storage
 from app.telemetry.health_evaluator import RuntimeHealthEvaluator
 from app.telemetry.query_service import PaginatedResponse
 
-router = APIRouter(prefix="/incidents", tags=["incidents"])
+router = APIRouter(
+    prefix="/incidents",
+    tags=["incidents"],
+    dependencies=[Depends(require_permissions(Permission.INCIDENTS_READ))],
+)
 
 
 def get_incident_service(

@@ -2,6 +2,9 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.api.auth import require_permissions
+from app.auth.rbac import Permission
+
 from app.core.database import InventoryStore, get_inventory_store
 from app.graph.analyzer import (
     get_isolated_services,
@@ -13,7 +16,11 @@ from app.graph.exporter import export_dependency_graph
 from app.graph.models import DependencyGraphResponse
 from app.schemas.dependency import ServiceGraphDetailsResponse
 
-router = APIRouter(prefix="/graph", tags=["graph"])
+router = APIRouter(
+    prefix="/graph",
+    tags=["graph"],
+    dependencies=[Depends(require_permissions(Permission.SERVICES_READ))],
+)
 
 
 @router.get("", response_model=DependencyGraphResponse)

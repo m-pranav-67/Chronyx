@@ -78,7 +78,11 @@ def _response_with_status(result: IngestionResponse) -> JSONResponse:
     return JSONResponse(status_code=code, content=result.model_dump(mode="json"))
 
 
-@router.post("/metrics", response_model=IngestionResponse)
+@router.post(
+    "/metrics",
+    response_model=IngestionResponse,
+    dependencies=[Depends(require_permissions(Permission.TELEMETRY_INGEST))],
+)
 def ingest_metrics(
     payload: MetricsIngestRequest,
     ingestor: TelemetryIngestor = Depends(get_telemetry_ingestor),
@@ -87,7 +91,11 @@ def ingest_metrics(
     return _response_with_status(ingestor.ingest_metrics(payload.metrics))
 
 
-@router.post("/traces", response_model=IngestionResponse)
+@router.post(
+    "/traces",
+    response_model=IngestionResponse,
+    dependencies=[Depends(require_permissions(Permission.TELEMETRY_INGEST))],
+)
 def ingest_traces(
     payload: TracesIngestRequest,
     ingestor: TelemetryIngestor = Depends(get_telemetry_ingestor),
@@ -96,7 +104,11 @@ def ingest_traces(
     return _response_with_status(ingestor.ingest_spans(payload.spans))
 
 
-@router.post("/logs", response_model=IngestionResponse)
+@router.post(
+    "/logs",
+    response_model=IngestionResponse,
+    dependencies=[Depends(require_permissions(Permission.TELEMETRY_INGEST))],
+)
 def ingest_logs(
     payload: LogsIngestRequest,
     ingestor: TelemetryIngestor = Depends(get_telemetry_ingestor),

@@ -219,3 +219,45 @@ def test_viewer_read_access_and_role_boundaries(sec_client, sec_service):
         ).status_code
         == 403
     )
+
+
+def test_viewer_cannot_mutate_incidents_rca_or_telemetry(sec_client, sec_service):
+    sec_service.bootstrap_admin("m13_admin", "AdminPass!123")
+    sec_client.post(
+        "/api/v1/auth/login", json={"username": "m13_admin", "password": "AdminPass!123"}
+    )
+    admin_csrf = sec_client.cookies.get("chronyx_csrf")
+    sec_client.post(
+        "/api/v1/users",
+        headers={"X-CSRF-Token": admin_csrf},
+        json={"username": "m13_viewer", "password": "ViewerPass!1", "role": Role.VIEWER.value},
+    )
+    sec_client.post(
+        "/api/v1/auth/login", json={"username": "m13_viewer", "password": "ViewerPass!1"}
+    )
+    v_csrf = sec_client.cookies.get("chronyx_csrf")
+
+    assert (
+        sec_client.post(
+            "/api/v1/incidents",
+            headers={"X-CSRF-Token": v_csrf},
+            json={"title": "Test", "severity": "HIGH"},
+        ).status_code
+        == 403
+    )
+    assert (
+        sec_client.post(
+            "/api/v1/rca/investigate",
+            headers={"X-CSRF-Token": v_csrf},
+            json={"incident_id": "inc-1"},
+        ).status_code
+        == 403
+    )
+    assert (
+        sec_client.post(
+            "/api/v1/telemetry/metrics",
+            headers={"X-CSRF-Token": v_csrf},
+            json={"metrics": []},
+        ).status_code
+        == 403
+    )

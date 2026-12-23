@@ -110,7 +110,12 @@ def get_rca_health(
     }
 
 
-@router.post("/investigate", response_model=InvestigateResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/investigate",
+    response_model=InvestigateResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permissions(Permission.RCA_INVESTIGATE))],
+)
 def start_investigation(
     payload: InvestigateRequest,
     orchestrator: RCAOrchestrator = Depends(get_rca_orchestrator),

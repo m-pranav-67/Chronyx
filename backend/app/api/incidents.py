@@ -50,7 +50,12 @@ def get_incident_detector(
     return IncidentDetector(incident_storage=storage, health_evaluator=health_evaluator)
 
 
-@router.post("", response_model=Incident, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=Incident,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permissions(Permission.INCIDENTS_MANAGE))],
+)
 def create_incident(
     payload: IncidentCreateRequest,
     service: IncidentService = Depends(get_incident_service),
@@ -86,7 +91,11 @@ def list_incidents(
     )
 
 
-@router.post("/detect", response_model=List[Incident])
+@router.post(
+    "/detect",
+    response_model=List[Incident],
+    dependencies=[Depends(require_permissions(Permission.INCIDENTS_MANAGE))],
+)
 def detect_incidents(
     detector: IncidentDetector = Depends(get_incident_detector),
 ) -> List[Incident]:
@@ -109,7 +118,11 @@ def get_incident(
         ) from exc
 
 
-@router.patch("/{incident_id}", response_model=Incident)
+@router.patch(
+    "/{incident_id}",
+    response_model=Incident,
+    dependencies=[Depends(require_permissions(Permission.INCIDENTS_MANAGE))],
+)
 def update_incident(
     incident_id: str,
     payload: IncidentUpdateRequest,

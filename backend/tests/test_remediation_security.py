@@ -109,3 +109,57 @@ def test_rbac_denies_unauthorized_roles_on_approval_endpoints(sec_client, sec_se
         ).status_code
         == 403
     )
+
+
+def test_execution_and_rollback_endpoints_require_auth_and_permissions(sec_client, sec_service):
+    # Unauthenticated execution & rollback requests return 401
+    assert (
+        sec_client.post(
+            "/api/v1/remediation/executions",
+            json={
+                "recommendation_id": "rec-1",
+                "execution_mode": "SIMULATION",
+                "requested_by": "spoofed",
+            },
+        ).status_code
+        == 401
+    )
+    assert sec_client.post("/api/v1/remediation/executions/exec-1/run").status_code == 401
+    assert (
+        sec_client.patch(
+            "/api/v1/remediation/rollbacks/rb-1/status",
+            json={"status": "APPROVED", "actor": "spoofed", "reason": "ok"},
+        ).status_code
+        == 401
+    )
+
+    # VIEWER cannot execute or update rollback status (403)
+    sec_service.bootstrap_admin("sec_admin2", "AdminPass!123")
+    sec_client.post(
+        "/api/v1/auth/login", json={"username": "sec_admin2", "password": "AdminPass!123"}
+    )
+    admin_csrf = sec_client.cookies.get("chronyx_csrf")
+    sec_client.post(
+        "/api/v1/users",
+        headers={"X-CSRF-Token": admin_csrf},
+        json={"username": "viewer2", "password": "ViewerPass!1", "role": Role.VIEWER.value},
+    )
+    sec_client.post(
+        "/api/v1/auth/login", json={"username": "viewer2", "password": "ViewerPass!1"}
+    )
+    v_csrf = sec_client.cookies.get("chronyx_csrf")
+    assert (
+        sec_client.post(
+            "/api/v1/remediation/executions/exec-1/run",
+            headers={"X-CSRF-Token": v_csrf},
+        ).status_code
+        == 403
+    )
+    assert (
+        sec_client.patch(
+            "/api/v1/remediation/rollbacks/rb-1/status",
+            headers={"X-CSRF-Token": v_csrf},
+            json={"status": "APPROVED", "actor": "viewer2", "reason": "bypass"},
+        ).status_code
+        == 403
+    )

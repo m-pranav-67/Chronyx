@@ -309,11 +309,13 @@ def get_execution_service(
 @router.post("/executions", response_model=ExecutionRequest, status_code=status.HTTP_201_CREATED)
 def create_execution_request(
     payload: CreateExecutionRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.EXECUTIONS_EXECUTE)),
     service: ExecutionService = Depends(get_execution_service),
 ) -> ExecutionRequest:
     """Queue a controlled or simulated remediation execution."""
     try:
-        return service.create_execution(payload)
+        secured_payload = payload.model_copy(update={"requested_by": current_user.user_id})
+        return service.create_execution(secured_payload)
     except ExecutionConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
@@ -360,6 +362,7 @@ def get_execution(
 @router.post("/executions/{execution_id}/run", response_model=ExecutionResult)
 def run_execution(
     execution_id: str,
+    _: UserPublic = Depends(require_permissions(Permission.EXECUTIONS_EXECUTE)),
     service: ExecutionService = Depends(get_execution_service),
 ) -> ExecutionResult:
     """Run preflight validation and execute through the selected adapter."""
@@ -374,6 +377,7 @@ def run_execution(
 @router.post("/executions/{execution_id}/cancel", response_model=ExecutionRequest)
 def cancel_execution(
     execution_id: str,
+    _: UserPublic = Depends(require_permissions(Permission.EXECUTIONS_EXECUTE)),
     service: ExecutionService = Depends(get_execution_service),
 ) -> ExecutionRequest:
     """Cancel a queued execution."""
@@ -674,11 +678,13 @@ def get_execution_service(
 @router.post("/executions", response_model=ExecutionRequest, status_code=status.HTTP_201_CREATED)
 def create_execution_request(
     payload: CreateExecutionRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.EXECUTIONS_EXECUTE)),
     service: ExecutionService = Depends(get_execution_service),
 ) -> ExecutionRequest:
     """Queue a controlled or simulated remediation execution."""
     try:
-        return service.create_execution(payload)
+        secured_payload = payload.model_copy(update={"requested_by": current_user.user_id})
+        return service.create_execution(secured_payload)
     except ExecutionConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
@@ -725,6 +731,7 @@ def get_execution(
 @router.post("/executions/{execution_id}/run", response_model=ExecutionResult)
 def run_execution(
     execution_id: str,
+    _: UserPublic = Depends(require_permissions(Permission.EXECUTIONS_EXECUTE)),
     service: ExecutionService = Depends(get_execution_service),
 ) -> ExecutionResult:
     """Run preflight validation and execute through the selected adapter."""
@@ -739,6 +746,7 @@ def run_execution(
 @router.post("/executions/{execution_id}/cancel", response_model=ExecutionRequest)
 def cancel_execution(
     execution_id: str,
+    _: UserPublic = Depends(require_permissions(Permission.EXECUTIONS_EXECUTE)),
     service: ExecutionService = Depends(get_execution_service),
 ) -> ExecutionRequest:
     """Cancel a queued execution."""
@@ -868,6 +876,7 @@ def get_recovery_verification(
 def create_rollback_recommendation(
     execution_id: str,
     payload: CreateRollbackRequest,
+    _: UserPublic = Depends(require_permissions(Permission.ROLLBACKS_MANAGE)),
     engine: RecoveryVerificationEngine = Depends(get_recovery_engine),
 ) -> RollbackRecord:
     """Create a rollback recommendation for an execution."""
@@ -910,13 +919,14 @@ def get_rollback(
 def update_rollback_status(
     rollback_id: str,
     payload: UpdateRollbackStatusRequest,
+    current_user: UserPublic = Depends(require_permissions(Permission.ROLLBACKS_MANAGE)),
     engine: RecoveryVerificationEngine = Depends(get_recovery_engine),
 ) -> RollbackRecord:
     try:
         return engine.update_rollback_status(
             rollback_id=rollback_id,
             new_status=payload.status,
-            actor=payload.actor,
+            actor=current_user.user_id,
             reason=payload.reason,
             approval_id=payload.approval_id,
         )

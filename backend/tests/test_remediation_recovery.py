@@ -75,6 +75,20 @@ def recov_env(tmp_path: Path):
 
 
 def test_recovery_verification_and_rollback_tracking(recov_env) -> None:
+    from app.api.auth import get_current_user
+    from app.auth.models import UserPublic, UserStatus
+    from app.auth.rbac import Role
+
+    now_auth = datetime.now(timezone.utc)
+    app.dependency_overrides[get_current_user] = lambda: UserPublic(
+        user_id="usr-op",
+        username="sre-op",
+        role=Role.OPERATOR,
+        is_admin=False,
+        status=UserStatus.ACTIVE,
+        created_at=now_auth,
+        updated_at=now_auth,
+    )
     client, tel_storage, exec_storage = recov_env
     now = datetime.now(timezone.utc)
 

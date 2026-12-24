@@ -155,31 +155,81 @@ const NullForceMesh: React.FC<{
   );
 };
 
+function isWebGLAvailable(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    return !!(
+      window.WebGLRenderingContext &&
+      (canvas.getContext('webgl2') || canvas.getContext('webgl'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+class WebGLErrorBoundary extends React.Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { fallback: React.ReactNode; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
+const NullForceFallback: React.FC = () => (
+  <div className="flex h-80 w-full items-center justify-center rounded-2xl border border-[#3A4147] bg-[#252B30] p-8 text-center">
+    <div className="flex flex-col items-center gap-3">
+      <svg
+        width="56"
+        height="56"
+        viewBox="0 0 56 56"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <rect x="4" y="4" width="48" height="48" rx="12" stroke="#D8B83F" strokeWidth="2.5" />
+        <path d="M18 38V18L38 38V18" stroke="#F1F3F2" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <div>
+        <p className="text-sm font-semibold tracking-wider text-[#F1F3F2]">NULL FORCE</p>
+        <p className="mt-1 text-xs text-[#C5C8C4]">Lightweight mode active (WebGL unavailable).</p>
+      </div>
+    </div>
+  </div>
+);
+
 export const NullForce3DLogo: React.FC = () => {
   const [autoRotate, setAutoRotate] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
-  const [webglError, setWebglError] = useState(false);
+  const [webglError, setWebglError] = useState(() => !isWebGLAvailable());
 
   if (webglError) {
-    return (
-      <div className="flex h-80 w-full items-center justify-center rounded-2xl border border-[#3A4147] bg-[#252B30] p-8 text-center">
-        <div>
-          <p className="text-sm font-semibold text-[#F1F3F2]">NULL FORCE</p>
-          <p className="mt-1 text-xs text-[#C5C8C4]">3D WebGL preview unavailable in this browser.</p>
-        </div>
-      </div>
-    );
+    return <NullForceFallback />;
   }
 
   return (
-    <div className="relative h-80 w-full sm:h-96 rounded-2xl border border-[#3A4147] bg-[#252B30] shadow-lg overflow-hidden cursor-grab active:cursor-grabbing">
-      <Canvas
-        camera={{ position: [0, 0, 5.4], fov: 40 }}
-        dpr={[1, 2]}
-        onCreated={({ gl }) => {
-          if (!gl.getContext()) setWebglError(true);
-        }}
-      >
+    <WebGLErrorBoundary fallback={<NullForceFallback />}>
+      <div className="relative h-80 w-full sm:h-96 rounded-2xl border border-[#3A4147] bg-[#252B30] shadow-lg overflow-hidden cursor-grab active:cursor-grabbing">
+        <Canvas
+          camera={{ position: [0, 0, 5.4], fov: 40 }}
+          dpr={[1, 2]}
+          onCreated={({ gl }) => {
+            if (!gl.getContext()) setWebglError(true);
+          }}
+        >
         <ambientLight intensity={0.95} />
         <directionalLight position={[4, 6, 5]} intensity={1.4} color="#F1F3F2" />
         <directionalLight position={[-4, -3, 3]} intensity={0.65} color="#D8B83F" />
@@ -206,6 +256,7 @@ export const NullForce3DLogo: React.FC = () => {
       >
         <RotateCcw className="h-3.5 w-3.5" />
       </button>
-    </div>
+      </div>
+    </WebGLErrorBoundary>
   );
 };

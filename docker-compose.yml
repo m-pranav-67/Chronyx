@@ -10,7 +10,7 @@ services:
       - ./backend/.env.example
     volumes:
       - ./config:/app/config:ro
-      - ./data:/app/data
+      - chronyx_data:/app/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health', timeout=2)"]
       interval: 30s
@@ -18,6 +18,9 @@ services:
       retries: 3
       start_period: 10s
     restart: unless-stopped
+
+volumes:
+  chronyx_data:
 
   # Frontend service (React) can be added here when Teammate B's Dockerfile is ready:
   # frontend:

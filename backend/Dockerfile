@@ -11,7 +11,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 COPY app ./app
 
-RUN useradd --create-home --shell /bin/bash chronyx && \
+RUN mkdir -p /app/data && \
+    useradd --create-home --shell /bin/bash chronyx && \
     chown -R chronyx:chronyx /app
 USER chronyx
 

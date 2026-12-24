@@ -4,6 +4,9 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from app.api.auth import require_permissions
+from app.auth.rbac import Permission
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
@@ -21,7 +24,11 @@ from app.rca.orchestrator import RCAOrchestrator
 from app.telemetry.query_service import PaginatedResponse
 from app.telemetry.storage import TelemetryStorage, get_telemetry_storage
 
-router = APIRouter(prefix="/rca", tags=["rca"])
+router = APIRouter(
+    prefix="/rca",
+    tags=["rca"],
+    dependencies=[Depends(require_permissions(Permission.RCA_READ))],
+)
 
 
 class InvestigateRequest(BaseModel):
@@ -103,7 +110,12 @@ def get_rca_health(
     }
 
 
-@router.post("/investigate", response_model=InvestigateResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/investigate",
+    response_model=InvestigateResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permissions(Permission.RCA_INVESTIGATE))],
+)
 def start_investigation(
     payload: InvestigateRequest,
     orchestrator: RCAOrchestrator = Depends(get_rca_orchestrator),

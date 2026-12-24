@@ -4,6 +4,9 @@ from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from app.api.auth import require_permissions
+from app.auth.rbac import Permission
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -25,7 +28,11 @@ from app.telemetry.query_service import (
 from app.telemetry.rules import HealthRules
 from app.telemetry.storage import TelemetryStorage, get_telemetry_storage
 
-router = APIRouter(prefix="/telemetry", tags=["telemetry"])
+router = APIRouter(
+    prefix="/telemetry",
+    tags=["telemetry"],
+    dependencies=[Depends(require_permissions(Permission.TELEMETRY_READ))],
+)
 
 
 class MetricsIngestRequest(BaseModel):
@@ -71,7 +78,11 @@ def _response_with_status(result: IngestionResponse) -> JSONResponse:
     return JSONResponse(status_code=code, content=result.model_dump(mode="json"))
 
 
-@router.post("/metrics", response_model=IngestionResponse)
+@router.post(
+    "/metrics",
+    response_model=IngestionResponse,
+    dependencies=[Depends(require_permissions(Permission.TELEMETRY_INGEST))],
+)
 def ingest_metrics(
     payload: MetricsIngestRequest,
     ingestor: TelemetryIngestor = Depends(get_telemetry_ingestor),
@@ -80,7 +91,11 @@ def ingest_metrics(
     return _response_with_status(ingestor.ingest_metrics(payload.metrics))
 
 
-@router.post("/traces", response_model=IngestionResponse)
+@router.post(
+    "/traces",
+    response_model=IngestionResponse,
+    dependencies=[Depends(require_permissions(Permission.TELEMETRY_INGEST))],
+)
 def ingest_traces(
     payload: TracesIngestRequest,
     ingestor: TelemetryIngestor = Depends(get_telemetry_ingestor),
@@ -89,7 +104,11 @@ def ingest_traces(
     return _response_with_status(ingestor.ingest_spans(payload.spans))
 
 
-@router.post("/logs", response_model=IngestionResponse)
+@router.post(
+    "/logs",
+    response_model=IngestionResponse,
+    dependencies=[Depends(require_permissions(Permission.TELEMETRY_INGEST))],
+)
 def ingest_logs(
     payload: LogsIngestRequest,
     ingestor: TelemetryIngestor = Depends(get_telemetry_ingestor),

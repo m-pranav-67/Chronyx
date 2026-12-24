@@ -46,7 +46,9 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Frontend (Node / Vite)
+# Generated development & test artifacts
+backend/data/*.db
+coverage/
 node_modules/
-dist/
-*.local
+playwright-report/
+test-results/

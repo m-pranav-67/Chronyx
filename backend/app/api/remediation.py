@@ -61,7 +61,11 @@ from app.remediation.risk_engine import RiskEngine, RiskStorage, get_risk_storag
 from app.remediation.risk_models import RiskAssessment, RiskLevel
 from app.telemetry.query_service import PaginatedResponse
 
-router = APIRouter(prefix="/remediation", tags=["remediation"])
+router = APIRouter(
+    prefix="/remediation",
+    tags=["remediation"],
+    dependencies=[Depends(require_permissions(Permission.APPROVALS_READ))],
+)
 
 
 class GenerateRecommendationsRequest(BaseModel):
@@ -320,7 +324,11 @@ def create_execution_request(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
-@router.get("/executions", response_model=PaginatedResponse[ExecutionRequest])
+@router.get(
+    "/executions",
+    response_model=PaginatedResponse[ExecutionRequest],
+    dependencies=[Depends(require_permissions(Permission.EXECUTIONS_READ))],
+)
 def list_executions(
     recommendation_id: Optional[str] = None,
     exec_status: Optional[ExecutionStatus] = Query(default=None, alias="status"),
@@ -689,7 +697,11 @@ def create_execution_request(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
-@router.get("/executions", response_model=PaginatedResponse[ExecutionRequest])
+@router.get(
+    "/executions",
+    response_model=PaginatedResponse[ExecutionRequest],
+    dependencies=[Depends(require_permissions(Permission.EXECUTIONS_READ))],
+)
 def list_executions(
     recommendation_id: Optional[str] = None,
     exec_status: Optional[ExecutionStatus] = Query(default=None, alias="status"),
@@ -838,7 +850,11 @@ def get_execution_recovery(
     return ver
 
 
-@router.get("/recovery-verifications", response_model=PaginatedResponse[RecoveryVerification])
+@router.get(
+    "/recovery-verifications",
+    response_model=PaginatedResponse[RecoveryVerification],
+    dependencies=[Depends(require_permissions(Permission.RECOVERY_READ))],
+)
 def list_recovery_verifications(
     recommendation_id: Optional[str] = None,
     limit: int = Query(default=50, ge=1, le=500),
@@ -886,7 +902,11 @@ def create_rollback_recommendation(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
-@router.get("/rollbacks", response_model=PaginatedResponse[RollbackRecord])
+@router.get(
+    "/rollbacks",
+    response_model=PaginatedResponse[RollbackRecord],
+    dependencies=[Depends(require_permissions(Permission.RECOVERY_READ))],
+)
 def list_rollbacks(
     recommendation_id: Optional[str] = None,
     limit: int = Query(default=50, ge=1, le=500),

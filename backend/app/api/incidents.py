@@ -4,6 +4,9 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from app.api.auth import require_permissions
+from app.auth.rbac import Permission
+
 from app.api.telemetry import get_health_evaluator
 from app.core.database import InventoryStore, get_inventory_store
 from app.incidents.detector import IncidentDetector
@@ -24,7 +27,11 @@ from app.incidents.storage import IncidentStorage, get_incident_storage
 from app.telemetry.health_evaluator import RuntimeHealthEvaluator
 from app.telemetry.query_service import PaginatedResponse
 
-router = APIRouter(prefix="/incidents", tags=["incidents"])
+router = APIRouter(
+    prefix="/incidents",
+    tags=["incidents"],
+    dependencies=[Depends(require_permissions(Permission.INCIDENTS_READ))],
+)
 
 
 def get_incident_service(
@@ -43,7 +50,12 @@ def get_incident_detector(
     return IncidentDetector(incident_storage=storage, health_evaluator=health_evaluator)
 
 
-@router.post("", response_model=Incident, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=Incident,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permissions(Permission.INCIDENTS_MANAGE))],
+)
 def create_incident(
     payload: IncidentCreateRequest,
     service: IncidentService = Depends(get_incident_service),
@@ -79,7 +91,11 @@ def list_incidents(
     )
 
 
-@router.post("/detect", response_model=List[Incident])
+@router.post(
+    "/detect",
+    response_model=List[Incident],
+    dependencies=[Depends(require_permissions(Permission.INCIDENTS_MANAGE))],
+)
 def detect_incidents(
     detector: IncidentDetector = Depends(get_incident_detector),
 ) -> List[Incident]:
@@ -102,7 +118,11 @@ def get_incident(
         ) from exc
 
 
-@router.patch("/{incident_id}", response_model=Incident)
+@router.patch(
+    "/{incident_id}",
+    response_model=Incident,
+    dependencies=[Depends(require_permissions(Permission.INCIDENTS_MANAGE))],
+)
 def update_incident(
     incident_id: str,
     payload: IncidentUpdateRequest,

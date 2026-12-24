@@ -20,3 +20,16 @@
 - **Frontend Vitest (`npm run test`):** **8 test files passed, 20 tests passed**
 - **Frontend Build (`npm run build`):** **Exited 0**
 - **Docker:** Non-root `uid=1000(chronyx)` with `chronyx_chronyx_data` SQLite WAL persistence.
+
+---
+
+## 3. M2.8 Security Validation Closure
+
+- **4-Role Live Docker RBAC (`http://localhost:8000/api/v1`):** **PASS**
+  - `ADMIN` (`m16_tester`): creates `OPERATOR` and `APPROVER` users (`201`).
+  - `OPERATOR` (`m2_op`): `POST /telemetry/metrics` (`200`), denied `POST /remediation/approvals/{id}/approve` (`403`) and `GET /users` (`403`).
+  - `APPROVER` (`m2_app`): denied `POST /remediation/executions/{id}/run` (`403`) and `POST /telemetry/metrics` (`403`).
+  - `VIEWER` (`m2_viewer`): `GET /discovery/services` (`200`), denied all mutations (`403`).
+- **Live Browser E2E (`e2e/live-auth.spec.ts`):**
+  - Anonymous `/dashboard` → `/signin` redirect: **PASS**.
+  - Live browser login via `SignInPage`: **NOT VERIFIED / BLOCKED** (form submission remained on `/signin`, likely due to `type="email"` HTML5 validation on non-email usernames; mocked `navigation.spec.ts` and `remediation-lifecycle.spec.ts` **PASS**).

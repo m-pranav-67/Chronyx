@@ -45,3 +45,10 @@ htmlcov/
 *.swo
 .DS_Store
 Thumbs.db
+
+# Generated development & test artifacts
+backend/data/*.db
+coverage/
+node_modules/
+playwright-report/
+test-results/
